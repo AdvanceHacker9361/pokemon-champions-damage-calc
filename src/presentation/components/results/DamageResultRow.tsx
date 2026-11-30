@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { resolveSubstituteBypass } from '@/domain/calculators/SubstituteBypass'
 import type { DamageResult } from '@/domain/models/DamageResult'
 import type { KoResult } from '@/domain/models/DamageResult'
 import { DamageBar } from './DamageBar'
@@ -103,6 +104,10 @@ export function DamageResultRow(props: DamageResultRowProps) {
   const isDisguiseIntact = defenderAbility === 'ばけのかわ' && defenderAbilityActivated
 
   const moveRecord = MoveRepository.findByName(moveName)
+  const substituteBypass = resolveSubstituteBypass({
+    attackerAbility,
+    move: { flags: { sound: moveRecord?.flags?.sound === true } },
+  })
   const displayMoveType = moveRecord
     ? resolveWeatherAwareMoveType({
         moveType: moveRecord.type as TypeName,
@@ -307,6 +312,14 @@ export function DamageResultRow(props: DamageResultRowProps) {
               title="相手の防御・特防ランク補正（上昇・低下とも）を無視して計算します"
             >
               防御ランク無視
+            </span>
+          )}
+          {substituteBypass.bypass && (
+            <span
+              className="text-[10px] px-1 py-0 rounded bg-surface-3 text-fg-muted font-medium"
+              title={substituteBypass.detail}
+            >
+              みがわり貫通
             </span>
           )}
           {isParentalBond && (

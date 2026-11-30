@@ -6,6 +6,7 @@ import { getTypeEffectiveness } from '@/domain/constants/typeChart'
 import { calcKoProbability } from '@/domain/calculators/KoProbabilityCalc'
 import { resolveSpecialMove } from '@/domain/calculators/SpecialMoveCalc'
 import { resolveBasePower } from '@/domain/calculators/MovePowerResolution'
+import { ignoresScreens } from '@/domain/calculators/SubstituteBypass'
 import {
   isLevitateLikeAbility,
   isTerrainPulseActive,
@@ -721,8 +722,8 @@ function applyOtherModifiers(
   const effectiveCritical =
     isCritical && defenderAbility !== 'シェルアーマー' && defenderAbility !== 'カブトアーマー'
 
-  // 壁補正（急所時は壁無効）
-  if (!effectiveCritical) {
+  // 壁補正（急所時・すりぬけ時は壁無効）
+  if (!effectiveCritical && !ignoresScreens(attackerAbility)) {
     if (field.isAuroraVeil) {
       d = pokeRound(d * 0.5)
     } else if (field.isReflect && move.category === '物理') {
