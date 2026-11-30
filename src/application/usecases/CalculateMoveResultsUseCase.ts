@@ -109,6 +109,7 @@ export function calculateMoveResults({
             proteanStab: attacker.proteanStab,
             weight: attacker.weight,
             chargeActive: attacker.chargeActive,
+            flashFireBoosted: attacker.flashFireBoosted,
             metronomeMultiplier: attacker.metronomeMultiplier,
           },
           defender: {
@@ -161,11 +162,22 @@ export function calculateMoveResults({
           defender.abilityName === 'くだけるよろい' &&
           move.category === '物理'
 
+        // 相手の ぼうぎょ で受ける技か（物理、またはサイコショック系の特殊技）。
+        // ぼうぎょランクの変化がダメージに効くのはこの場合だけ
+        const targetsDefense = move.category === '物理' || move.special === 'psyshock'
+
         const defenderStamina =
           defender.abilityName === 'じきゅうりょく' &&
-          move.category === '物理'
+          targetsDefense
 
-        const hasPerHitDefShift = defenderWeakArmor || defenderStamina
+        // みずがため: みず技を受けるたびに ぼうぎょ +2（ダメージ後に発動するため かたやぶり でも消えない）。
+        // タイプは スキン特性・ウェザーボール等を反映した解決後のタイプで判定
+        const defenderWaterCompaction =
+          defender.abilityName === 'みずがため' &&
+          effectiveMoveType === 'みず' &&
+          targetsDefense
+
+        const hasPerHitDefShift = defenderWeakArmor || defenderStamina || defenderWaterCompaction
 
         const subsequentInput: CalculateDamageInput = (defenderHadMultiscale || halfBerryActive)
           ? {
@@ -181,7 +193,8 @@ export function calculateMoveResults({
         function withPerHitDefShift(input: CalculateDamageInput, drops: number): CalculateDamageInput {
           if (!hasPerHitDefShift || drops === 0) return input
 
-          const delta = (defenderWeakArmor ? -drops : 0) + (defenderStamina ? drops : 0)
+          const delta = (defenderWeakArmor ? -drops : 0) + (defenderStamina ? drops : 0) +
+            (defenderWaterCompaction ? 2 * drops : 0)
           if (delta === 0) return input
 
           const currentDef = input.defender.ranks.def ?? 0

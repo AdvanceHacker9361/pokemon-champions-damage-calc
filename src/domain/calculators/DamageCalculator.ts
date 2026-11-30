@@ -31,6 +31,12 @@ export interface DamageCalcInput {
   attackerWeight?: number
   /** じゅうでん状態: 次の電気技の威力2倍 */
   attackerChargeActive?: boolean
+  /**
+   * もらいびの「ほのお威力アップ状態」（メガシンカ後の引き継ぎ用）。
+   * 特性がもらいびでなくても ほのお技の攻撃・特攻を 1.5 倍する。
+   * もらいび＋attackerAbilityActivated と同時に立っても重複しない
+   */
+  attackerFlashFireBoosted?: boolean
   /** メトロノーム: 同じ技の連続使用による威力倍率 */
   attackerMetronomeMultiplier?: number
   /**
@@ -99,6 +105,18 @@ const MOLD_BREAKER_ABILITIES = new Set(['かたやぶり', 'ターボブレイ�
  * かたやぶり系（相手の特性を無視する特性）かを判定する。
  * 文字列比較の重複を避けるため、計算内の全判定とユースケース層からこの関数を使う。
  */
+/**
+ * もらいびの「ほのお威力アップ状態」が有効か。
+ * 特性もらいび＋発動トグル（従来経路）または引き継ぎフラグのどちらか（×1.5 は 1 回だけ）
+ */
+export function isFlashFireBoostActive(
+  attackerAbility: string,
+  abilityActivated: boolean | undefined,
+  flashFireBoosted: boolean | undefined,
+): boolean {
+  return (attackerAbility === 'もらいび' && abilityActivated === true) || flashFireBoosted === true
+}
+
 export function isMoldBreaker(ability: string | null | undefined): boolean {
   return ability != null && MOLD_BREAKER_ABILITIES.has(ability)
 }
@@ -323,10 +341,16 @@ function resolveAtk(input: DamageCalcInput): number {
     if (attackerAbility === 'もうか'     && move.type === 'ほのお') atkMod *= 1.5
     if (attackerAbility === 'しんりょく' && move.type === 'くさ') atkMod *= 1.5
     if (attackerAbility === 'むしのしらせ' && move.type === 'むし') atkMod *= 1.5
-    // もらいび: ほのお技を受けて発動した後、ほのお技の攻撃・特攻 1.5 倍（Showdown も攻撃実数値補正）
-    if (attackerAbility === 'もらいび' && move.type === 'ほのお') atkMod *= 1.5
     // はりこみ: 交代直後の相手に対して攻撃・特攻2倍（Showdown も攻撃実数値補正で実装）
     if (attackerAbility === 'はりこみ') atkMod *= 2
+  }
+
+  // もらいび: ほのお技を受けて発動した後、ほのお技の攻撃・特攻 1.5 倍（Showdown も攻撃実数値補正）。
+  // 「ほのお威力アップ状態」はメガシンカ後も引き継がれる（2026/12/2 調整）ため、
+  // 特性がもらいびでなくても attackerFlashFireBoosted なら適用する。両方立っていても 1 回だけ
+  if (isFlashFireBoostActive(attackerAbility, input.attackerAbilityActivated, input.attackerFlashFireBoosted) &&
+      move.type === 'ほのお') {
+    atkMod *= 1.5
   }
 
   // そうだいしょう: 味方の倒れた数に応じて攻撃・特攻を強化（手動入力）

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { calculateMoveResults } from '@/application/usecases/CalculateMoveResultsUseCase'
-import { useAttackerStore, useDefenderStore } from '@/presentation/store/pokemonStore'
+import { useAttackerStore, useDefenderStore, isFlashFireCarried } from '@/presentation/store/pokemonStore'
 import { useFieldStore } from '@/presentation/store/fieldStore'
 import { useResultStore } from '@/presentation/store/resultStore'
 import { createDefaultBattleField } from '@/domain/models/BattleField'
@@ -10,6 +10,8 @@ export function useDamageCalc() {
   const defender = useDefenderStore()
   const field = useFieldStore()
   const setResults = useResultStore(s => s.setResults)
+  // もらいびの引き継ぎ（メガ後で特性がもらいびでないときだけ true）
+  const attackerFlashFireCarried = isFlashFireCarried(attacker)
 
   useEffect(() => {
     if (!attacker.pokemonId || !defender.pokemonId) {
@@ -34,6 +36,7 @@ export function useDamageCalc() {
         proteanStab: attacker.proteanStab,
         weight: attacker.weight,
         chargeActive: attacker.chargeActive,
+        flashFireBoosted: attackerFlashFireCarried,
         metronomeMultiplier: attacker.metronomeMultiplier,
         moves: attacker.moves,
         movePowers: attacker.movePowers,
@@ -69,6 +72,7 @@ export function useDamageCalc() {
     attacker.effectiveAbility, attacker.itemName, attacker.moves, attacker.movePowers,
     attacker.ranks, attacker.status, attacker.abilityActivated, attacker.supremeOverlordBoost, attacker.proteanType, attacker.proteanStab,
     attacker.chargeActive, attacker.metronomeMultiplier,
+    attackerFlashFireCarried,
     defender.pokemonId, defender.baseStats, defender.types, defender.weight,
     defender.sp, defender.statNatures,
     defender.effectiveAbility, defender.itemName,

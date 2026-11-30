@@ -79,10 +79,12 @@ describe('きょけんとつげき後の被ダメ2倍（ダメージ計算エン
     expect(Array.from(result.rolls).every(r => r === 0)).toBe(true)
   })
 
-  it('必中: きょけんとつげき後の相手への攻撃は命中率100%として扱う（技データ側は命中90のまま）', () => {
+  it('必中: きょけんとつげき後の相手への攻撃は命中率100%として扱う（技データ側の命中は100未満のまま）', () => {
     // 命中率は表示ロジック側（DamageResultRow）で 1.0 に固定するため、
-    // ここでは元データが 100 未満であることだけを確認する
-    expect(findMove('いわなだれ').accuracy).toBe(90)
+    // ここでは元データが 100 未満であることだけを確認する（いわなだれは 2026/12/2 調整で 90→95）
+    const accuracy = findMove('いわなだれ').accuracy
+    expect(accuracy).not.toBeNull()
+    expect(accuracy).toBeLessThan(100)
   })
 })
 

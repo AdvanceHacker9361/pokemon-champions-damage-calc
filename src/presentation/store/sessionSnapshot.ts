@@ -15,7 +15,7 @@ export type PokemonSnapshot = Pick<PokemonStore,
   | 'isMega' | 'canMega' | 'availableMegas' | 'megaKey' | 'isBlade' | 'isMighty'
   | 'ranks' | 'status' | 'abilityActivated' | 'proteanType' | 'proteanStab'
   | 'moves' | 'movePowers' | 'supremeOverlordBoost' | 'focusEnergyActive' | 'chargeActive' | 'metronomeMultiplier'
-  | 'grounded' | 'glaiveRushVulnerable'
+  | 'grounded' | 'glaiveRushVulnerable' | 'flashFireBoosted'
   | 'baseStats' | 'types' | 'weight' | 'effectiveAbility'>
 
 /** ポケモンタブ1件（片側の複数構成を保持するための単位） */
@@ -96,6 +96,16 @@ export interface SessionSnapshot {
   defenderTabs?: PokemonTabsSnapshot
 }
 
+/**
+ * もらいびの「ほのお威力アップ状態」。このフィールド導入（V3.22）以前に保存されたタブには無いため、
+ * 欠落時は「特性がもらいびで条件トグル ON」から導出する（それ以外は false）
+ */
+function resolveSnapshotFlashFire(s: PokemonSnapshot): boolean {
+  const stored = (s as { flashFireBoosted?: unknown }).flashFireBoosted
+  if (typeof stored === 'boolean') return stored
+  return s.effectiveAbility === 'もらいび' && s.abilityActivated === true
+}
+
 export function clonePokemonSnapshot(s: PokemonSnapshot): PokemonSnapshot {
   return {
     pokemonId: s.pokemonId,
@@ -123,6 +133,7 @@ export function clonePokemonSnapshot(s: PokemonSnapshot): PokemonSnapshot {
     metronomeMultiplier: s.metronomeMultiplier,
     grounded: s.grounded,
     glaiveRushVulnerable: s.glaiveRushVulnerable,
+    flashFireBoosted: resolveSnapshotFlashFire(s),
     baseStats: { ...s.baseStats },
     types: [...s.types],
     weight: s.weight,

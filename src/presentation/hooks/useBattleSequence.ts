@@ -1,5 +1,7 @@
 import { useMemo } from 'react'
-import { useAttackerStore, useDefenderStore, type PokemonStore } from '@/presentation/store/pokemonStore'
+import {
+  useAttackerStore, useDefenderStore, abilityActivatedFor, isFlashFireCarried, type PokemonStore,
+} from '@/presentation/store/pokemonStore'
 import { useFieldStore } from '@/presentation/store/fieldStore'
 import { PokemonRepository } from '@/data/repositories/PokemonRepository'
 import {
@@ -125,17 +127,12 @@ function toBattleState(s: PokemonStore): PokemonBattleState {
     proteanStab: s.proteanStab,
     weight: s.weight,
     chargeActive: s.chargeActive,
+    flashFireBoosted: isFlashFireCarried(s),
     metronomeMultiplier: s.metronomeMultiplier,
     grounded: s.grounded,
     // glaiveRushVulnerable は載せない: 手動トグルは時系列の位置で有効期間が決まるため
     // `resolveGlaiveRushDoubling` の初期値として扱い、被ダメ計算時に明示的に渡す
   }
-}
-
-const DEFAULT_ACTIVE_ABILITIES = new Set(['マルチスケイル', 'ファントムガード', 'ばけのかわ'])
-
-function defaultAbilityActivated(ability: string): boolean {
-  return DEFAULT_ACTIVE_ABILITIES.has(ability)
 }
 
 function toBaseBattleState(s: PokemonStore): PokemonBattleState {
@@ -147,7 +144,9 @@ function toBaseBattleState(s: PokemonStore): PokemonBattleState {
     types: base.types as TypeName[],
     abilityName: s.abilityName,
     weight: base.weight,
-    abilityActivated: defaultAbilityActivated(s.abilityName),
+    // もらいびの「ほのお威力アップ状態」は時系列全体の初期状態: メガシンカ前は特性もらいび＋条件ON の従来経路
+    abilityActivated: abilityActivatedFor(s.abilityName, s.flashFireBoosted),
+    flashFireBoosted: false,
   }
 }
 
@@ -161,7 +160,11 @@ function toMegaBattleState(s: PokemonStore, megaKey: string): PokemonBattleState
     types: mega.types as TypeName[],
     abilityName: mega.ability,
     weight: mega.weight !== undefined ? mega.weight : (base?.weight ?? s.weight),
-    abilityActivated: defaultAbilityActivated(mega.ability),
+    abilityActivated: abilityActivatedFor(mega.ability, s.flashFireBoosted),
+    // メガシンカ後も もらいびの状態を引き継ぐ（2026/12/2 調整）
+    flashFireBoosted: isFlashFireCarried({
+      flashFireBoosted: s.flashFireBoosted, abilityName: s.abilityName, effectiveAbility: mega.ability,
+    }),
   }
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { PokemonStore } from '@/presentation/store/pokemonStore'
+import { FLASH_FIRE, type PokemonStore } from '@/presentation/store/pokemonStore'
 import { useStatCalc } from '@/presentation/hooks/useStatCalc'
 import { PokemonSearch } from './PokemonSearch'
 import { AbilitySelect } from './AbilitySelect'
@@ -116,6 +116,11 @@ export function PokemonPanel({ store, label, showMoves = false }: PokemonPanelPr
   const megaAbility = store.isMega ? store.effectiveAbility : undefined
 
   const abilityConditionLabel = ACTIVATABLE_ABILITIES[store.effectiveAbility]
+
+  // もらいびの「ほのお威力アップ状態」はメガシンカ後も続く（2026/12/2 調整）。
+  // 元の特性がもらいびでメガの特性が別のときだけ、引き継ぎトグルを出す（状態源は flashFireBoosted 1 つ）
+  const showFlashFireCarryToggle =
+    store.isMega && store.abilityName === FLASH_FIRE && store.effectiveAbility !== FLASH_FIRE
 
   // きあいだめ / じゅうでん のトグルは、状態を得る手段（技・特性）があるときだけ表示する
   const hasMove = (name: string) => store.moves.includes(name)
@@ -495,6 +500,27 @@ export function PokemonPanel({ store, label, showMoves = false }: PokemonPanelPr
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {showFlashFireCarryToggle && (
+            <div>
+              <label className="label block mb-1">メガシンカ前の特性</label>
+              <button
+                type="button"
+                onClick={() => store.setFlashFireBoosted(!store.flashFireBoosted)}
+                title="メガシンカ前に もらいび が発動していた場合、ほのお威力アップ状態はメガシンカ後も続く（2026/12/2 調整）"
+                aria-pressed={store.flashFireBoosted}
+                className={`text-xs px-2 py-0.5 rounded border transition-colors ${
+                  store.flashFireBoosted
+                    ? 'bg-accent-bg text-accent border-accent-border'
+                    : 'text-fg-muted border-edge hover:bg-surface-3'
+                }`}
+              >
+                {store.flashFireBoosted
+                  ? '✓ もらいび発動済み（ほのお×1.5 引き継ぎ）'
+                  : 'もらいび発動済み（ほのお×1.5 引き継ぎ）'}
+              </button>
             </div>
           )}
 

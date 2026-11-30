@@ -802,6 +802,17 @@ src/
 #### テスト
 - `BattleSequenceCalc.test.ts` に3件追加（1D primitive `calcCombinedKoProbability` との一致 / `extractDefenderDamageDistribution` / `attackerHp` 指定痛み分け）
 
+### 未リリース: レギュレーション M-D 準備（2026-11-30 時点。main マージは 12/2 以降）
+
+- **公式確定分のみ収録**: 新規 24 匹・新メガ 4 種のうち、発表済みは ヒードラン／ヘイラッシャ／シャリタツ（いずれも収録済みだった）と メガヒードラン／メガシャリタツ のみ。残り 21 匹・メガ 2 種は未発表のため未対応（推測で追加しない）
+- データ: `mega-heatran`（みずがため）/ `mega-tatsugiri`（とくじょう）、特性 とくじょう（`premium-grade`）、技 マグマストーム・いっちょうあがり、12/2 命中調整 5 技、こおりのいぶき・すいりゅうれんだ の `alwaysCrit`
+- **もらいび引き継ぎ**: `pokemonStore.flashFireBoosted`（ほのお威力アップ状態の唯一の持ち主。特性がもらいびの間は `abilityActivated` と同値）。`setMega` / `setMegaForm` で保持、`setPokemon` / `setAbility` / `reset` で解除。計算へは `isFlashFireCarried(store)` = `flashFireBoosted && abilityName === 'もらいび' && effectiveAbility !== 'もらいび'` を `attackerFlashFireBoosted` として渡し、`DamageCalculator.isFlashFireBoostActive()` が従来経路（もらいび＋発動トグル）と合わせて ×1.5 を 1 回だけ適用。`megaEvolve` イベントの前は基本形態＋もらいび、後はメガ特性＋引き継ぎフラグ。スナップショット・`swapStores`・`buildLibraryStore`（正規化で false）対応。旧保存タブは `effectiveAbility === 'もらいび' && abilityActivated` から導出
+- **みずがため**: `CalculateMoveResultsUseCase.withPerHitDefShift` に追加（防御側 みずがため ∧ 解決後タイプが みず ∧ 防御で受ける技 → 前ヒット 1 回ごとに B+2、±6 でクランプ）。現行データでは確定急所でない物理みず連続技が無いため、実質おやこあいの子ヒットで効く
+- `scripts/check-regulation-roster.mjs <名簿> [--showdown <dir>]`: 名簿（1 行 1 件、`mega:` / `item:` / `move:` 接頭辞、`#` コメント）から未収録・Showdown との差分・習得技の収録漏れを出力。未収録があれば終了コード 1。Showdown の `pokedex.ts` / `moves.ts` / `learnsets.ts` は `raw.githubusercontent.com/smogon/pokemon-showdown/master/data/` から取得
+- テスト: `tests/domain/FlashFireCarry.test.ts`、`tests/application/WaterCompaction.test.ts`、`tests/presentation/flashFireCarry.test.tsx`、`data-integrity.test.ts` の `Reg.M-D data`
+- **リリース日（12/2）の手順**: ① 公式お知らせ（champions-news.pokemon-home.com の page/877・878）で全名簿とメガ 2 種・種族値を確認 → ② 名簿を作って上記スクリプトで差分抽出 → ③ 未収録分を追加し `Reg.M-D data` テストにピン留め → ④ バージョン採番・CHANGELOG の Unreleased を確定 → ⑤ main マージ
+- 既知の未対応: もらいび補正は `move.type` で判定しており、はれ時のウェザーボールには乗らない（従来からの挙動）。とくじょうの特攻 +1 は自動適用しない
+
 ### V3.21.6: ルガルガンの3フォルム（2026-11-15）
 
 - 既存 id=745「ルガルガン」を **ルガルガン(まひるのすがた)**（`Lycanroc-Midday`）に改名し、**ルガルガン(まよなかのすがた)**（id=10126、`Lycanroc-Midnight`、H85/A115/B75/C55/D75/S82、するどいめ/やるき/ノーガード）と **ルガルガン(たそがれのすがた)**（id=10152、`Lycanroc-Dusk`、H75/A117/B65/C55/D65/S110、かたいツメ）を追加。命名はポワルン・ストリンダー等と同じ「種族名(フォルム名)」形式。id は PokeAPI のフォルム id。`data-integrity.test.ts` で3フォルムとフォルム名なし表記の不在をピン留め
@@ -1366,6 +1377,7 @@ type ProgressionEvent =
 | `src/infrastructure/version.ts` | `__APP_VERSION__`（Vite が package.json から注入） |
 | `src/domain/calculators/SpecialMoveCalc.ts` | 特殊技の威力解決（体重依存・ジャイロボール・ヘビーボンバー等） |
 | `src/data/json/pokemon-mega.json` | メガポケモンデータ（`weight` フィールド含む全 88 件。Z形態は basePokemonId を共有） |
+| `scripts/check-regulation-roster.mjs` | 新レギュレーションの名簿と Showdown データから未収録ポケモン/メガ/持ち物/技と習得技の収録漏れを洗い出す（Reg.M-D 準備で追加） |
 | `tests/domain/pkdxCrossCheck.test.ts` | pkdx v0.4.12 の damage engine との挙動一致テスト |
 
 ---

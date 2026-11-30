@@ -26,6 +26,11 @@ export interface PokemonBattleState {
   weight?: number
   /** じゅうでん状態: 次の電気技の威力2倍 */
   chargeActive?: boolean
+  /**
+   * もらいびの「ほのお威力アップ状態」（メガシンカ後の引き継ぎ）。
+   * 特性がもらいびでなくても ほのお技 ×1.5（もらいび＋abilityActivated と重複しない）
+   */
+  flashFireBoosted?: boolean
   /** メトロノーム: 同じ技の連続使用による威力倍率 */
   metronomeMultiplier?: number
   /** うちおとす等による接地状態: じめん技が ひこう/ふゆう にも当たる */
@@ -126,6 +131,7 @@ export function executeDamageCalculation(
     attackerRankModifiers: input.attacker.ranks as Record<string, number>,
     attackerWeight: input.attacker.weight,
     attackerChargeActive: input.attacker.chargeActive,
+    attackerFlashFireBoosted: input.attacker.flashFireBoosted,
     attackerMetronomeMultiplier: input.attacker.metronomeMultiplier,
     defenderStats,
     defenderRawStats,

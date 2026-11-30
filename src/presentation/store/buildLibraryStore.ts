@@ -56,6 +56,7 @@ export function normalizeBuildSnapshot(source: PokemonSnapshot): PokemonSnapshot
     supremeOverlordBoost: 0,
     grounded: false,
     glaiveRushVulnerable: false,
+    flashFireBoosted: false,
     isBlade: false,
     isMighty: false,
   }
@@ -187,6 +188,7 @@ function coerceSnapshot(raw: unknown): PokemonSnapshot {
     metronomeMultiplier: asNum(r.metronomeMultiplier, 1, 1, 2),
     grounded: asBool(r.grounded, false),
     glaiveRushVulnerable: asBool(r.glaiveRushVulnerable, false),
+    flashFireBoosted: asBool(r.flashFireBoosted, false),
     baseStats: coerceStats(r.baseStats),
     types: rawTypes.filter((t): t is TypeName => ALL_TYPE_NAMES.some(v => v === t)),
     weight: asNum(r.weight, 0, 0, 100000),

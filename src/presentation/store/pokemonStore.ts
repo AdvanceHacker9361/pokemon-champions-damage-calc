@@ -28,6 +28,26 @@ export function defaultAbilityActivated(ability: string): boolean {
   return INITIALLY_ACTIVATED_ABILITIES.has(ability)
 }
 
+export const FLASH_FIRE = 'もらいび'
+
+/**
+ * 特性 `ability` に切り替わった直後の「特性条件」トグル値。
+ * もらいびだけは「ほのお威力アップ状態」（flashFireBoosted）を写す — メガシンカの前後で状態を引き継ぐため
+ */
+export function abilityActivatedFor(ability: string, flashFireBoosted: boolean): boolean {
+  return ability === FLASH_FIRE ? flashFireBoosted : defaultAbilityActivated(ability)
+}
+
+/**
+ * もらいびの引き継ぎ（メガシンカ後で特性がもらいびでない）として計算に渡すべきか。
+ * 特性がもらいびの間は従来の「特性条件」トグル（abilityActivated）経路で ×1.5 が乗るため false
+ */
+export function isFlashFireCarried(s: {
+  flashFireBoosted?: boolean; abilityName: string; effectiveAbility: string
+}): boolean {
+  return s.flashFireBoosted === true && s.abilityName === FLASH_FIRE && s.effectiveAbility !== FLASH_FIRE
+}
+
 const NATURE_STATS: Exclude<StatKey, 'hp'>[] = ['atk', 'def', 'spa', 'spd', 'spe']
 const DEFAULT_STAT_NATURES: StatNatures = Object.fromEntries(
   NATURE_STATS.map(s => [s, 1.0])
@@ -71,6 +91,12 @@ export interface PokemonStore {
    * 次に自分が動くまで、受けるダメージが2倍になり相手の攻撃は必中になる。
    */
   glaiveRushVulnerable: boolean
+  /**
+   * もらいびの「ほのお威力アップ状態」（2026/12/2 調整でメガシンカ後も継続）。
+   * 唯一の状態源。特性がもらいびの間は abilityActivated と常に一致し、
+   * メガシンカでもらいび以外の特性になっても保持される
+   */
+  flashFireBoosted: boolean
   // Derived (cached)
   baseStats: BaseStats
   types: TypeName[]
@@ -102,6 +128,7 @@ export interface PokemonStore {
   setMetronomeMultiplier: (v: number) => void
   setGrounded: (v: boolean) => void
   setGlaiveRushVulnerable: (v: boolean) => void
+  setFlashFireBoosted: (v: boolean) => void
   reset: () => void
 }
 
@@ -121,6 +148,7 @@ const COMMON_RESET_FIELDS = {
   focusEnergyActive: false,
   chargeActive: false,
   glaiveRushVulnerable: false,
+  flashFireBoosted: false,
 }
 
 function createPokemonStore() {
@@ -150,6 +178,7 @@ function createPokemonStore() {
     metronomeMultiplier: 1,
     grounded: false,
     glaiveRushVulnerable: false,
+    flashFireBoosted: false,
     baseStats: { ...DEFAULT_BASE_STATS },
     types: [],
     weight: 0,
@@ -241,7 +270,11 @@ function createPokemonStore() {
         const mega = PokemonRepository.getMegaByBaseId(pokemonId)
         if (mega) return
       }
-      set({ abilityName: name, effectiveAbility: name, abilityActivated: defaultAbilityActivated(name) })
+      // 特性を選び直したら条件トグルと同様に もらいび状態も解除する
+      set({
+        abilityName: name, effectiveAbility: name,
+        abilityActivated: defaultAbilityActivated(name), flashFireBoosted: false,
+      })
     },
 
     setItem: (name) => set(s => ({
@@ -250,7 +283,7 @@ function createPokemonStore() {
     })),
 
     setMega: (enable) => {
-      const { pokemonId, canMega, abilityName, availableMegas } = get()
+      const { pokemonId, canMega, abilityName, availableMegas, flashFireBoosted } = get()
       if (!canMega || !pokemonId) return
 
       if (enable) {
@@ -263,7 +296,7 @@ function createPokemonStore() {
           baseStats: mega.baseStats as BaseStats,
           types: mega.types as TypeName[],
           effectiveAbility: mega.ability,
-          abilityActivated: defaultAbilityActivated(mega.ability),
+          abilityActivated: abilityActivatedFor(mega.ability, flashFireBoosted),
           weight: mega.weight !== undefined ? mega.weight : (base?.weight ?? 0),
         })
       } else {
@@ -275,14 +308,14 @@ function createPokemonStore() {
           baseStats: base.baseStats as BaseStats,
           types: base.types as TypeName[],
           effectiveAbility: abilityName,
-          abilityActivated: defaultAbilityActivated(abilityName),
+          abilityActivated: abilityActivatedFor(abilityName, flashFireBoosted),
           weight: base.weight,
         })
       }
     },
 
     setMegaForm: (key) => {
-      const { pokemonId, isMega, availableMegas } = get()
+      const { pokemonId, isMega, availableMegas, flashFireBoosted } = get()
       if (!pokemonId || !isMega) return
       const mega = availableMegas.find(m => m.key === key)
       if (!mega) return
@@ -292,7 +325,7 @@ function createPokemonStore() {
         baseStats: mega.baseStats as BaseStats,
         types: mega.types as TypeName[],
         effectiveAbility: mega.ability,
-        abilityActivated: defaultAbilityActivated(mega.ability),
+        abilityActivated: abilityActivatedFor(mega.ability, flashFireBoosted),
         weight: mega.weight !== undefined ? mega.weight : (base?.weight ?? 0),
       })
     },
@@ -343,7 +376,12 @@ function createPokemonStore() {
 
     setStatus: (status) => set({ status }),
 
-    setAbilityActivated: (v) => set({ abilityActivated: v }),
+    // もらいびの特性条件トグルは「ほのお威力アップ状態」そのもの（flashFireBoosted と同期）
+    setAbilityActivated: (v) => set(s => (
+      s.effectiveAbility === FLASH_FIRE
+        ? { abilityActivated: v, flashFireBoosted: v }
+        : { abilityActivated: v }
+    )),
 
     setProteanType: (type) => set({ proteanType: type }),
 
@@ -375,6 +413,12 @@ function createPokemonStore() {
     setGrounded: (v) => set({ grounded: v }),
 
     setGlaiveRushVulnerable: (v) => set({ glaiveRushVulnerable: v }),
+
+    setFlashFireBoosted: (v) => set(s => (
+      s.effectiveAbility === FLASH_FIRE
+        ? { flashFireBoosted: v, abilityActivated: v }
+        : { flashFireBoosted: v }
+    )),
 
     reset: () => set({
       pokemonId: null, pokemonName: '',

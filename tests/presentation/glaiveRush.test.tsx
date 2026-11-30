@@ -9,6 +9,7 @@ import { calculateHP } from '@/domain/calculators/StatCalculator'
 import { DamageResultRow } from '@/presentation/components/results/DamageResultRow'
 import { calcKoProbability } from '@/domain/calculators/KoProbabilityCalc'
 import { calcRollPercent, type DamageResult } from '@/domain/models/DamageResult'
+import { MoveRepository } from '@/data/repositories/MoveRepository'
 
 const GLAIVE = 'きょけんとつげき'
 
@@ -299,20 +300,26 @@ describe('きょけんとつげき: 結果行の命中率', () => {
     useDefenderStore.getState().reset()
   })
 
-  it('防御側がきょけんとつげき後なら命中90の技でも命中率表示が消える（必中扱い）', () => {
+  it('防御側がきょけんとつげき後なら命中100未満の技でも命中率表示が消える（必中扱い）', () => {
+    // 命中率は技データから読む（いわなだれは 2026/12/2 調整で 90→95）
+    const accuracy = MoveRepository.findByName('いわなだれ')?.accuracy
+    expect(accuracy).toBeDefined()
+    expect(accuracy).toBeLessThan(100)
+    const hitLabel = `${accuracy}%命中`
+
     useAttackerStore.getState().setPokemon(445)
     useDefenderStore.getState().setPokemon(998)
 
     const result = makeResult(fill(30), 200)
     const critResult = makeResult(fill(45), 200)
 
-    // 通常は「90%命中」が表示される
+    // 通常は「XX%命中」が表示される
     render(<DamageResultRow moveName="いわなだれ" result={result} critResult={critResult} />)
-    expect(screen.getByText('90%命中')).toBeTruthy()
+    expect(screen.getByText(hitLabel)).toBeTruthy()
     cleanup()
 
     useDefenderStore.getState().setGlaiveRushVulnerable(true)
     render(<DamageResultRow moveName="いわなだれ" result={result} critResult={critResult} />)
-    expect(screen.queryByText('90%命中')).toBeNull()
+    expect(screen.queryByText(hitLabel)).toBeNull()
   })
 })
