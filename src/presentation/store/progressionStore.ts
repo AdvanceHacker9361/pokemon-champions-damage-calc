@@ -70,6 +70,11 @@ export interface AttackPayload {
    * 時系列側の自動2倍（`GlaiveRushState`）を重ねて適用しない。
    */
   defenderGlaiveRush?: boolean
+  /**
+   * この技が相手（防御側）のみがわりを貫通するか（`resolveSubstituteBypass`: 音技・すりぬけ・すじがねいり）。
+   * 加算時の攻撃側の実効特性で解決して保存する。旧データ（未指定）は `moveName` の音技フラグで判定する。
+   */
+  bypassesSubstitute?: boolean
 }
 
 /**
@@ -96,6 +101,11 @@ export type ProgressionEvent =
   | { kind: 'incoming'; id: string; moveName: string | null; crit: boolean }
   /** ダメージを伴わない補助技・積み技ターン。ターン経過だけを時系列へ明示する */
   | { kind: 'setupTurn'; id: string; side: 'attacker' | 'defender'; label?: string }
+  /**
+   * みがわり（その側が使用）。最大HPの1/4を失い同HPの身代わりを作る（HP≤1/4・既に身代わりありは失敗）。
+   * ターン経過は setupTurn と同じ扱い（その側が技を使った＝きょけんとつげき状態も終了）。
+   */
+  | { kind: 'substitute'; id: string; side: 'attacker' | 'defender' }
   /** メガシンカのタイミング。以降の動的な被ダメ計算でメガ後ステータスを使う */
   | { kind: 'megaEvolve'; id: string; side: 'attacker' | 'defender'; megaKey: string }
   /** 定数イベント。label/source は背景プリセット由来の表示用メタ情報 */
@@ -152,6 +162,17 @@ export function normalizeBerryConfig(c: BerryConfig): BerryConfig {
 }
 
 export type EventKind = ProgressionEvent['kind']
+
+/** 既知のイベント種別（永続化データの復元時に未知の種別を取り除くために使う） */
+export const PROGRESSION_EVENT_KINDS: readonly EventKind[] = [
+  'attack', 'painSplit', 'incoming', 'setupTurn', 'substitute', 'megaEvolve',
+  'defenderConst', 'attackerConst', 'defenderRecover', 'attackerRecover',
+  'rearmBerry', 'leechSeed',
+]
+
+export function isKnownEventKind(kind: unknown): kind is EventKind {
+  return typeof kind === 'string' && (PROGRESSION_EVENT_KINDS as readonly string[]).includes(kind)
+}
 
 /** discriminated union を維持しつつ id を除いた入力型 */
 type DistributiveOmit<T, K extends keyof T> = T extends unknown ? Omit<T, K> : never
@@ -349,6 +370,8 @@ export function hasSequenceImpact(
   if (s.attackerStartHp !== null) return true
   // 攻撃側のきのみは攻撃側HPを動かすためシーケンス出力の対象
   if ((s.attackerBerry?.amount ?? 0) > 0) return true
+  // 攻撃側のみがわりは攻撃側HPを動かすためシーケンス出力の対象（防御側のみがわりは累積パスで反映）
+  if (s.events.some(e => e.kind === 'substitute' && e.side === 'attacker')) return true
   // 攻撃側の常時効果・やどりぎ（相手側HPも動く）はシーケンス出力の対象
   if (s.passiveEffects.some(p => p.side === 'attacker' || p.kind === 'leechSeed')) return true
   return s.events.some(e =>

@@ -588,7 +588,7 @@ export interface TurnRange {
 }
 
 export function isTurnStartKind(kind: string): boolean {
-  return kind === 'attack' || kind === 'setupTurn'
+  return kind === 'attack' || kind === 'setupTurn' || kind === 'substitute'
 }
 
 /**
@@ -605,7 +605,8 @@ export function computeTurnRanges(events: TurnEventLike[]): TurnRange[] {
       const startTurn = turn + 1
       turn += n
       out.push({ eventId: ev.id, startTurn, endTurn: turn, startsTurn: true })
-    } else if (ev.kind === 'setupTurn') {
+    } else if (ev.kind === 'setupTurn' || ev.kind === 'substitute') {
+      // みがわりは補助技ターンと同じく 1 ターンを開始する
       turn += 1
       out.push({ eventId: ev.id, startTurn: turn, endTurn: turn, startsTurn: true })
     } else {

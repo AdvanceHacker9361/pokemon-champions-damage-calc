@@ -808,7 +808,18 @@ src/
 - データ: `mega-heatran`（みずがため）/ `mega-tatsugiri`（とくじょう）、特性 とくじょう（`premium-grade`）、技 マグマストーム・いっちょうあがり、12/2 命中調整 5 技、こおりのいぶき・すいりゅうれんだ の `alwaysCrit`
 - **もらいび引き継ぎ**: `pokemonStore.flashFireBoosted`（ほのお威力アップ状態の唯一の持ち主。特性がもらいびの間は `abilityActivated` と同値）。`setMega` / `setMegaForm` で保持、`setPokemon` / `setAbility` / `reset` で解除。計算へは `isFlashFireCarried(store)` = `flashFireBoosted && abilityName === 'もらいび' && effectiveAbility !== 'もらいび'` を `attackerFlashFireBoosted` として渡し、`DamageCalculator.isFlashFireBoostActive()` が従来経路（もらいび＋発動トグル）と合わせて ×1.5 を 1 回だけ適用。`megaEvolve` イベントの前は基本形態＋もらいび、後はメガ特性＋引き継ぎフラグ。スナップショット・`swapStores`・`buildLibraryStore`（正規化で false）対応。旧保存タブは `effectiveAbility === 'もらいび' && abilityActivated` から導出
 - **みずがため**: `CalculateMoveResultsUseCase.withPerHitDefShift` に追加（防御側 みずがため ∧ 解決後タイプが みず ∧ 防御で受ける技 → 前ヒット 1 回ごとに B+2、±6 でクランプ）。現行データでは確定急所でない物理みず連続技が無いため、実質おやこあいの子ヒットで効く
-- **すじがねいり（みがわり無視）**: `src/domain/calculators/SubstituteBypass.ts` が みがわり貫通の唯一の判定元。`SUBSTITUTE_BYPASS_ABILITIES`（すりぬけ・すじがねいり）、`SCREEN_BYPASS_ABILITIES`（すりぬけのみ）、`resolveSubstituteBypass({ attackerAbility, move })` → `{ bypass, reason: 'ability' | 'sound' | null, detail }`、`ignoresScreens(ability)`。みがわりの HP はシミュレートしていない（計算値は不変）ため、`DamageResultRow` の「みがわり貫通」バッジ（「防御ランク無視」の隣、`title` に理由）で示すのみ。将来 みがわり モデルを入れる場合は必ずこのモジュールを参照する。同時に すりぬけ の壁無視を `applyOtherModifiers` の壁補正（急所と同じ条件）に追加。テスト: `tests/domain/SubstituteBypass.test.ts` / `InfiltratorScreens.test.ts` / `tests/presentation/substituteBypassBadge.test.tsx`
+- **みがわりモデル（ダメージ進行）**:
+  - イベント: `ProgressionEvent { kind: 'substitute'; side }`（`eventInsertActions` に「＋みがわり（防御側/攻撃側）」）。ターン計上・はんすう/しゅうかくのターン境界・きょけんとつげき状態の終了は `setupTurn` と同じ扱い（その側が技を使った 1 ターン）
+  - エンジン（`BattleSequenceCalc.ts`）: `SeqEvent { kind: 'substitute'; side }` と `attack` / `multiHit` / `incoming` の `bypassSubstitute?`。作成は状態ごとに判定（既に身代わりあり → 失敗 / 現在HP ≤ floor(最大HP/4) → 失敗 / それ以外は HP −c・身代わりHP = c、その側のきのみ判定）。`applyAttackRoll`（attack と multiHit 各ヒットで共有）と `applyIncomingRoll` が「身代わりあり ∧ 非貫通 → dealt = min(roll, 身代わりHP) を身代わりから引く。本体 HP 不変・撃破なし・受け手のきのみ判定なし。吸収/反動は dealt 基準」を処理
+  - 状態キー: `((((aHP·stride + dHP)·dUnit + dState)·aUnit + aState)·dSubUnit + dSub)·aSubUnit + aSub`。`*SubUnit` はその側に `substitute` イベントがあれば floor(最大HP/4)+1、無ければ 1（従来キーに完全退化＝みがわり無しの数値は不変。旧エンジンとのランダム 300 シナリオ比較で一致確認済み）
+  - ステップ統計 `SeqStepResult.substitute?: { defender, attacker }`（`upProb` / `minHp` / `maxHp` / `createdProb` / `failedProb` / `failedExistingProb` / `brokenProb` / `hitProb` / `bypassedProb`、確率は分布全体に対する絶対質量。`substitute` イベントが無い時系列では undefined）
+  - 貫通判定: `AttackPayload.bypassesSubstitute`（`buildAttackPayload` が加算時の攻撃側実効特性と技から `resolveSubstituteBypass` で保存。未保存の旧データは `moveName` の音技判定のみ）。`incoming` は計算時点の防御側実効特性（メガタイミング考慮）で判定。`expandAttackEvent.resolveAttackBypassesSubstitute`
+  - フック: 攻撃側みがわりは `hasSequenceImpact` = true で統合パス、防御側のみは攻撃側HP固定パスにも `substitute(defender)` を流す（両フックの KO 確率・分布一致をテストで保証）
+  - UI: `EventRow` のみがわり行（「HP −X（最大HPの1/4）→ 身代わりHP X」）、`SubstituteGhostRow.tsx` / `substituteGhostText.ts`（自動行）、`SequenceResultPanel` の 🛡 バッジ、`AccumExportButton`
+  - `sessionSnapshot` は復元時に未知のイベント種別を除去する（将来の種別追加で旧ビルドがクラッシュしないため）
+  - 既知の制限: (a) 被ダメの連続技は合算 1 ロールのため、攻撃側の身代わり破壊後のあふれヒットは未対応 (b) ゴツゴツメットの常時効果は身代わりが受けた接触技でも課金される (c) 保存ロールに織り込み済みの初撃限定効果（マルチスケイル・半減実・ばけのかわ）は身代わりが初撃を受けてもそのまま適用 (d) 防御側みがわりも 1 ターンとして数えるため、同一ターン内の行動として扱いたい場合は常時効果の回数を調整する
+  - テスト: `tests/domain/SubstituteSequence.test.ts`（24 件）、`tests/presentation/substituteTimeline.test.tsx`（16 件）、`eventInsertMenu.test.ts`
+- **すじがねいり（みがわり無視）**: `src/domain/calculators/SubstituteBypass.ts` が みがわり貫通の唯一の判定元。`SUBSTITUTE_BYPASS_ABILITIES`（すりぬけ・すじがねいり）、`SCREEN_BYPASS_ABILITIES`（すりぬけのみ）、`resolveSubstituteBypass({ attackerAbility, move })` → `{ bypass, reason: 'ability' | 'sound' | null, detail }`、`ignoresScreens(ability)`。単発の結果行では `DamageResultRow` の「みがわり貫通」バッジ（「防御ランク無視」の隣、`title` に理由）で示し、ダメージ進行の みがわり モデル（上記）もこのモジュールを参照する。同時に すりぬけ の壁無視を `applyOtherModifiers` の壁補正（急所と同じ条件）に追加。テスト: `tests/domain/SubstituteBypass.test.ts` / `InfiltratorScreens.test.ts` / `tests/presentation/substituteBypassBadge.test.tsx`
 - `scripts/check-regulation-roster.mjs <名簿> [--showdown <dir>]`: 名簿（1 行 1 件、`mega:` / `item:` / `move:` 接頭辞、`#` コメント）から未収録・Showdown との差分・習得技の収録漏れを出力。未収録があれば終了コード 1。Showdown の `pokedex.ts` / `moves.ts` / `learnsets.ts` は `raw.githubusercontent.com/smogon/pokemon-showdown/master/data/` から取得
 - テスト: `tests/domain/FlashFireCarry.test.ts`、`tests/application/WaterCompaction.test.ts`、`tests/presentation/flashFireCarry.test.tsx`、`data-integrity.test.ts` の `Reg.M-D data`
 - **リリース日（12/2）の手順**: ① 公式お知らせ（champions-news.pokemon-home.com の page/877・878）で全名簿とメガ 2 種・種族値を確認 → ② 名簿を作って上記スクリプトで差分抽出 → ③ 未収録分を追加し `Reg.M-D data` テストにピン留め → ④ バージョン採番・CHANGELOG の Unreleased を確定 → ⑤ main マージ
@@ -1379,6 +1390,7 @@ type ProgressionEvent =
 | `src/domain/calculators/SpecialMoveCalc.ts` | 特殊技の威力解決（体重依存・ジャイロボール・ヘビーボンバー等） |
 | `src/data/json/pokemon-mega.json` | メガポケモンデータ（`weight` フィールド含む全 88 件。Z形態は basePokemonId を共有） |
 | `src/domain/calculators/SubstituteBypass.ts` | みがわり貫通（すりぬけ・すじがねいり・音技）と壁無視（すりぬけ）の判定。結果行バッジとエンジンの壁補正で共有（Reg.M-D 準備で追加） |
+| `src/presentation/components/results/SubstituteGhostRow.tsx` / `substituteGhostText.ts` | みがわりの作成・被弾・破壊・貫通を示す読み取り専用ゴースト行と文言ヘルパー（Reg.M-D 準備で追加） |
 | `scripts/check-regulation-roster.mjs` | 新レギュレーションの名簿と Showdown データから未収録ポケモン/メガ/持ち物/技と習得技の収録漏れを洗い出す（Reg.M-D 準備で追加） |
 | `tests/domain/pkdxCrossCheck.test.ts` | pkdx v0.4.12 の damage engine との挙動一致テスト |
 

@@ -28,6 +28,7 @@ export type InsertEventDispatch =
   | { type: 'setupTurn'; side: 'attacker' | 'defender' }
   | { type: 'megaEvolve'; side: 'attacker' | 'defender' }
   | { type: 'rearmBerry'; side: 'attacker' | 'defender' }
+  | { type: 'substitute'; side: 'attacker' | 'defender' }
 
 export interface InsertEventActionDef {
   key: string
@@ -75,6 +76,24 @@ export const INSERT_EVENT_ACTIONS: InsertEventActionDef[] = [
     tone: 'accent',
     dispatch: { type: 'setupTurn', side: 'defender' },
     title: '防御側が積み技などの補助技を使うターンを時系列に追加',
+    disabled: NEVER_DISABLED,
+  },
+  {
+    key: 'substitute-defender',
+    label: '＋みがわり（防御側）',
+    group: 'turn',
+    tone: 'accent',
+    dispatch: { type: 'substitute', side: 'defender' },
+    title: '防御側がみがわりを使う（最大HPの1/4を払い同HPの身代わりを作る。HP≤1/4・既に身代わりありは失敗）',
+    disabled: NEVER_DISABLED,
+  },
+  {
+    key: 'substitute-attacker',
+    label: '＋みがわり（攻撃側）',
+    group: 'turn',
+    tone: 'accent',
+    dispatch: { type: 'substitute', side: 'attacker' },
+    title: '攻撃側がみがわりを使う（最大HPの1/4を払い同HPの身代わりを作る。HP≤1/4・既に身代わりありは失敗）',
     disabled: NEVER_DISABLED,
   },
   {

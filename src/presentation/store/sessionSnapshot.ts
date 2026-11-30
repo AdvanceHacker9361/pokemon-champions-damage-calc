@@ -2,7 +2,7 @@ import type { Weather, TerrainField } from '@/domain/models/Pokemon'
 import { useAttackerStore, useDefenderStore, type PokemonStore } from './pokemonStore'
 import { useFieldStore } from './fieldStore'
 import {
-  useProgressionStore, defaultBerryConfig, normalizeBerryConfig,
+  useProgressionStore, defaultBerryConfig, normalizeBerryConfig, isKnownEventKind,
   type BerryConfig, type ProgressionEvent,
 } from './progressionStore'
 import { TURN_END_ORDER, type PassiveEffect } from '@/domain/models/PassiveEffect'
@@ -146,6 +146,10 @@ function clonePerHit(arr: number[][] | undefined): number[][] | undefined {
 }
 
 function cloneProgressionEvent(ev: ProgressionEvent): ProgressionEvent {
+  if (ev.kind === 'substitute') {
+    // 不正な side は防御側として復元する
+    return { ...ev, side: ev.side === 'attacker' ? 'attacker' : 'defender' }
+  }
   if (ev.kind === 'rearmBerry') {
     // 旧データ（side フィールドを持たない永続化）は防御側として復元する
     const legacySide = (ev as { side?: 'attacker' | 'defender' }).side
@@ -180,7 +184,8 @@ function clonePassiveEffect(e: PassiveEffect): PassiveEffect {
 
 function cloneProgressionSnapshot(p: ProgressionSnapshot): ProgressionSnapshot {
   return {
-    events: p.events.map(cloneProgressionEvent),
+    // 未知の種別（新しい版で保存されたデータ等）は描画・計算で扱えないため取り除く
+    events: p.events.filter(ev => isKnownEventKind((ev as { kind?: unknown }).kind)).map(cloneProgressionEvent),
     passiveEffects: p.passiveEffects ? p.passiveEffects.map(clonePassiveEffect) : undefined,
     // 旧フィールドは移行入力としてのみ引き継ぐ（存在するときだけ複製する）
     ...(p.constDmg !== undefined ? { constDmg: p.constDmg } : {}),

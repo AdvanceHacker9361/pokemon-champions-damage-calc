@@ -30,7 +30,16 @@ export type SeqEvent =
    * ターンを終了させるために使う（連続技・おやこあいは `multiHit` で1イベントにまとめる）。
    * drainBoosted=true のとき、吸収回復量におおきなねっこ相当のブースト（×5324/4096）を適用する。
    */
-  | { kind: 'attack'; dmg: DmgDist; drain?: number; recoil?: number; drainBoosted?: boolean; noTurnBoundary?: boolean }
+  | {
+      kind: 'attack'
+      dmg: DmgDist
+      drain?: number
+      recoil?: number
+      drainBoosted?: boolean
+      noTurnBoundary?: boolean
+      /** 防御側のみがわりを無視して本体へ当たる（音技・すりぬけ・すじがねいり） */
+      bypassSubstitute?: boolean
+    }
   /**
    * 連続技（固定多段・段階威力・変動2〜5発・おやこあい）の1使用分。
    * 各ヒットを個別にエンジンへ見せることで、ヒット間できのみ（オボン/混乱実）が発動し
@@ -50,9 +59,27 @@ export type SeqEvent =
       recoil?: number
       drainBoosted?: boolean
       noTurnBoundary?: boolean
+      /** 防御側のみがわりを無視して本体へ当たる（全ヒット共通） */
+      bypassSubstitute?: boolean
     }
-  /** 攻撃側へのダメージ（防御側の反撃 = 被ダメ）。drain/recoil 指定時は実ダメに応じて防御側HPを増減 */
-  | { kind: 'incoming'; dmg: DmgDist; drain?: number; recoil?: number; drainBoosted?: boolean }
+  /**
+   * 攻撃側へのダメージ（防御側の反撃 = 被ダメ）。drain/recoil 指定時は実ダメに応じて防御側HPを増減。
+   * bypassSubstitute=true のとき攻撃側のみがわりを無視して本体へ当たる。
+   */
+  | {
+      kind: 'incoming'
+      dmg: DmgDist
+      drain?: number
+      recoil?: number
+      drainBoosted?: boolean
+      bypassSubstitute?: boolean
+    }
+  /**
+   * みがわり（その側が使用）。最大HPの1/4（切り捨て）を失い、同じHPの身代わりを作る。
+   * 現在HP ≤ 1/4 または既に身代わりがある場合は失敗（何も起きない）。
+   * HP減少でその側のきのみ判定が走る。ターン境界としては setupTurn と同じ扱い。
+   */
+  | { kind: 'substitute'; side: 'attacker' | 'defender' }
   /** ダメージを伴わない補助技・積み技ターン。HPは変えず、ターン経過だけを記録する */
   | { kind: 'setupTurn'; side: 'attacker' | 'defender' }
   /** メガシンカのタイミング。HPは変えず、表示ステップだけを記録する */
@@ -102,6 +129,36 @@ export interface SeqStepResult {
     defender: SeqStepBerryStats
     attacker: SeqStepBerryStats
   }
+  /**
+   * このステップ後のみがわり（身代わり）統計。時系列に `substitute` イベントが1件も無い構成では undefined。
+   * 確率はきのみ統計と同じく分布全体に対する質量（両者生存マスのみが寄与。1ステップあたり ≤ 1）。
+   */
+  substitute?: {
+    defender: SeqStepSubstituteStats
+    attacker: SeqStepSubstituteStats
+  }
+}
+
+/** 1ステップ・片側のみがわり統計（確率はすべて分布全体に対する質量） */
+export interface SeqStepSubstituteStats {
+  /** ステップ後に身代わりが残っている確率（両者生存マスのうち身代わりHP>0 の質量） */
+  upProb: number
+  /** 身代わりが残っているマスでの身代わりHPの最小値（upProb=0 なら null） */
+  minHp: number | null
+  /** 身代わりが残っているマスでの身代わりHPの最大値（upProb=0 なら null） */
+  maxHp: number | null
+  /** このステップ（その側の substitute イベント）で身代わりを作成できた質量 */
+  createdProb: number
+  /** このステップ（その側の substitute イベント）で失敗した質量（HP不足・既に身代わりあり）。created+failed = ステップ前の生存質量 */
+  failedProb: number
+  /** failedProb のうち、既に身代わりがあったための失敗 */
+  failedExistingProb: number
+  /** このステップ中に身代わりが壊れた質量（連続技の途中で壊れた分を含む） */
+  brokenProb: number
+  /** ステップ開始時に身代わりがあり、このステップの（貫通しない）攻撃を身代わりが受けた質量 */
+  hitProb: number
+  /** ステップ開始時に身代わりがあり、このステップの攻撃が貫通した（本体へ当たった）質量 */
+  bypassedProb: number
 }
 
 /** 1ステップ・片側のきのみ統計 */
@@ -144,6 +201,13 @@ export interface BattleSequenceResult {
     defender?: BerrySummarySide
     attacker?: BerrySummarySide
   }
+}
+
+/** 身代わりが残っているマスを統計へ加える */
+function recordSubUp(stats: SeqStepSubstituteStats, hp: number, p: number): void {
+  stats.upProb += p
+  stats.minHp = stats.minHp === null ? hp : Math.min(stats.minHp, hp)
+  stats.maxHp = stats.maxHp === null ? hp : Math.max(stats.maxHp, hp)
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -308,6 +372,8 @@ function harvestBranches(
  *   key = ((aHP * stride + dHP) * dUnit + dState) * aUnit + aState
  *   dUnit / aUnit = きのみなし:1 / はんすうなし:2 / はんすうあり:6
  * きのみを使わない構成では両 unit = 1 となり key = aHP * stride + dHP に退化する。
+ * `substitute` イベントがある側は身代わりHP（0〜floor(maxHP/4)）も key の末尾へ packing する
+ * （詳細は関数内の enc。みがわりイベントが無い構成では従来の key と完全に同一）。
  * 両者HP > 0 のマスのみ live として保持し、
  * 防御側が0以下 → koProb（吸収）、攻撃側が0以下 → faintProb（吸収）。
  */
@@ -323,16 +389,42 @@ export function runBattleSequence(
   const dUnit = dBerry.unit
   const aUnit = aBerry.unit
 
-  const enc = (a: number, d: number, dState = 0, aState = 0): number =>
-    ((a * stride + d) * dUnit + dState) * aUnit + aState
+  // みがわり: その側の substitute イベントがあるときだけ身代わりHP（0〜floor(maxHP/4)）を状態に持つ
+  const hasSubstitute = events.some(ev => ev.kind === 'substitute')
+  const dSubCost = Math.floor(defenderMaxHp / 4)
+  const aSubCost = Math.floor(attackerMaxHp / 4)
+  const dSubUnit = events.some(ev => ev.kind === 'substitute' && ev.side === 'defender') ? dSubCost + 1 : 1
+  const aSubUnit = events.some(ev => ev.kind === 'substitute' && ev.side === 'attacker') ? aSubCost + 1 : 1
 
-  const dec = (key: number): { a: number; d: number; dState: number; aState: number } => {
-    const aState = aUnit === 1 ? 0 : key % aUnit
-    const rest = aUnit === 1 ? key : Math.floor(key / aUnit)
+  /**
+   * key = ((((aHP * stride + dHP) * dUnit + dState) * aUnit + aState) * dSubUnit + dSub) * aSubUnit + aSub
+   * みがわりイベントが無い側の SubUnit は 1 なので、みがわりなしの構成では従来の key に完全に退化する。
+   */
+  const enc = (a: number, d: number, dState = 0, aState = 0, dSub = 0, aSub = 0): number =>
+    ((((a * stride + d) * dUnit + dState) * aUnit + aState) * dSubUnit + dSub) * aSubUnit + aSub
+
+  const dec = (key: number): {
+    a: number; d: number; dState: number; aState: number; dSub: number; aSub: number
+  } => {
+    let rest = key
+    const aSub = aSubUnit === 1 ? 0 : rest % aSubUnit
+    if (aSubUnit !== 1) rest = Math.floor(rest / aSubUnit)
+    const dSub = dSubUnit === 1 ? 0 : rest % dSubUnit
+    if (dSubUnit !== 1) rest = Math.floor(rest / dSubUnit)
+    const aState = aUnit === 1 ? 0 : rest % aUnit
+    if (aUnit !== 1) rest = Math.floor(rest / aUnit)
     const dState = dUnit === 1 ? 0 : rest % dUnit
     const baseAD = dUnit === 1 ? rest : Math.floor(rest / dUnit)
-    return { a: Math.floor(baseAD / stride), d: baseAD % stride, dState, aState }
+    return { a: Math.floor(baseAD / stride), d: baseAD % stride, dState, aState, dSub, aSub }
   }
+
+  // ステップごとのみがわり統計（記録後にリセット）
+  const newSubStats = (): SeqStepSubstituteStats => ({
+    upProb: 0, minHp: null, maxHp: null,
+    createdProb: 0, failedProb: 0, failedExistingProb: 0, brokenProb: 0, hitProb: 0, bypassedProb: 0,
+  })
+  let subD = newSubStats()
+  let subA = newSubStats()
 
   // ステップごとのきのみ統計（記録後にリセット）。初期発動はステップ 0 に計上される
   const newBerryStats = (): SeqStepBerryStats => ({ triggerProb: 0, healExpected: 0, rearmProb: 0, cudProb: 0 })
@@ -379,18 +471,43 @@ export function runBattleSequence(
   let faintProb = 0
   let bothFaint = 0
 
-  type LiveSink = (a: number, d: number, dState: number, aState: number, p: number) => void
-  interface HitMods { drain?: number; recoil?: number; drainBoosted?: boolean }
+  type LiveSink = (
+    a: number, d: number, dState: number, aState: number, dSub: number, aSub: number, p: number,
+  ) => void
+  interface HitMods { drain?: number; recoil?: number; drainBoosted?: boolean; bypassSubstitute?: boolean }
 
   /**
-   * 攻撃側の技1ヒット（ロール r、確率質量 mass）を状態 (a, d, dState, aState) に適用する。
-   * 吸収/反動は実ダメ（防御側残HPでクランプ）基準。撃破・瀕死は終端バケツへ吸収し、
-   * 生存時は両側のきのみ判定を通して sink へ流す。`attack` と `multiHit` の各ヒットで共有。
+   * 攻撃側の技1ヒット（ロール r、確率質量 mass）を状態 (a, d, dState, aState, dSub, aSub) に適用する。
+   * `attack` と `multiHit` の各ヒットで共有。判定順:
+   *   1. 防御側に身代わりがあり（dSub>0）、貫通しない技なら身代わりが受ける:
+   *      dealt = min(r, dSub)、身代わりHP -= dealt（0 で消滅、あふれ分は捨てる）。防御側HPは不変で
+   *      撃破もきのみ判定も起きない。吸収/反動は dealt 基準で攻撃側HPへ反映（反動で瀕死はありうる）。
+   *   2. それ以外は本体へ: 吸収/反動は実ダメ（防御側残HPでクランプ）基準。撃破・瀕死は終端バケツへ吸収し、
+   *      生存時は両側のきのみ判定を通して sink へ流す。
    */
   function applyAttackRoll(
-    a: number, d: number, dState: number, aState: number,
+    a: number, d: number, dState: number, aState: number, dSub: number, aSub: number,
     mass: number, r: number, mods: HitMods, sink: LiveSink,
   ): void {
+    if (dSub > 0 && mods.bypassSubstitute !== true) {
+      const dealt = Math.min(r, dSub)
+      const nSub = dSub - dealt
+      if (nSub === 0) subD.brokenProb += mass
+      let na = a
+      if (mods.drain && mods.drain > 0 && dealt > 0) {
+        na = clamp(a + calcDrainHeal(dealt, mods.drain, mods.drainBoosted), 0, attackerMaxHp)
+      }
+      if (mods.recoil && mods.recoil > 0 && dealt > 0) {
+        na -= Math.max(1, Math.round(dealt * mods.recoil))
+      }
+      if (na <= 0) {
+        faintProb += mass
+        return
+      }
+      const ta = afterAttackerHpChange(a, na, aState, mass)
+      sink(ta.a, d, dState, ta.state, nSub, aSub, mass)
+      return
+    }
     const nd0 = d - r
     // 吸収: 実際に与えたダメージ（防御側残HPでクランプ）に応じて攻撃側が回復
     let na = a
@@ -415,7 +532,57 @@ export function runBattleSequence(
     }
     const t = triggerD(nd0, dState, mass)
     const ta = afterAttackerHpChange(a, na, aState, mass)
-    sink(ta.a, t.d, t.state, ta.state, mass)
+    sink(ta.a, t.d, t.state, ta.state, dSub, aSub, mass)
+  }
+
+  /**
+   * 防御側の技1ロール（被ダメ）を適用する。applyAttackRoll と対称:
+   * 攻撃側に身代わりがあり貫通しないなら身代わりが受け（攻撃側HP不変・瀕死なし・きのみ判定なし）、
+   * 吸収/反動は dealt 基準で防御側HPへ反映する。
+   */
+  function applyIncomingRoll(
+    a: number, d: number, dState: number, aState: number, dSub: number, aSub: number,
+    mass: number, r: number, ev: Extract<SeqEvent, { kind: 'incoming' }>, sink: LiveSink,
+  ): void {
+    if (aSub > 0 && ev.bypassSubstitute !== true) {
+      const dealt = Math.min(r, aSub)
+      const nSub = aSub - dealt
+      if (nSub === 0) subA.brokenProb += mass
+      let nd = d
+      if (ev.drain && ev.drain > 0 && dealt > 0) {
+        nd = clamp(d + calcDrainHeal(dealt, ev.drain, ev.drainBoosted), 0, defenderMaxHp)
+      }
+      if (ev.recoil && ev.recoil > 0 && dealt > 0) {
+        nd -= Math.max(1, Math.round(dealt * ev.recoil))
+      }
+      if (nd <= 0) {
+        koProb += mass
+        return
+      }
+      sink(a, nd, dState, aState, dSub, nSub, mass)
+      return
+    }
+    const na = a - r
+    // 吸収: 相手（防御側）が被ダメに応じて回復（HP上昇なのできのみは発動しない）
+    let nd = d
+    const actual = Math.min(r, a)
+    if (ev.drain && ev.drain > 0) {
+      if (actual > 0) {
+        nd = clamp(d + calcDrainHeal(actual, ev.drain, ev.drainBoosted), 0, defenderMaxHp)
+      }
+    }
+    if (ev.recoil && ev.recoil > 0 && actual > 0) {
+      nd -= Math.max(1, Math.round(actual * ev.recoil))
+    }
+    if (na <= 0) {
+      // 攻撃側瀕死。防御側が自分の反動で同時に瀕死しうる
+      if (nd <= 0) bothFaint += mass
+      else faintProb += mass
+    } else if (nd <= 0) koProb += mass
+    else {
+      const ta = afterAttackerHpChange(a, na, aState, mass)
+      sink(ta.a, nd, dState, ta.state, dSub, aSub, mass)
+    }
   }
 
   /**
@@ -435,7 +602,7 @@ export function runBattleSequence(
       if (f <= 0) return
       for (const [key, q] of m) {
         const st = dec(key)
-        sink(st.a, st.d, st.dState, st.aState, q * f)
+        sink(st.a, st.d, st.dState, st.aState, st.dSub, st.aSub, q * f)
       }
     }
     let cur = src
@@ -447,14 +614,14 @@ export function runBattleSequence(
     }
     for (let k = 0; k < ev.hits.length && cur.size > 0; k++) {
       const next = new Map<number, number>()
-      const addNext: LiveSink = (na, nd, nds, nas, q) => {
-        const nk = enc(na, nd, nds, nas)
+      const addNext: LiveSink = (na, nd, nds, nas, ndSub, naSub, q) => {
+        const nk = enc(na, nd, nds, nas, ndSub, naSub)
         next.set(nk, (next.get(nk) ?? 0) + q)
       }
       for (const [key, q] of cur) {
         const st = dec(key)
         for (const [r, rp] of iterDist(ev.hits[k])) {
-          applyAttackRoll(st.a, st.d, st.dState, st.aState, q * rp, r, ev, addNext)
+          applyAttackRoll(st.a, st.d, st.dState, st.aState, st.dSub, st.aSub, q * rp, r, ev, addNext)
         }
       }
       const isLast = k === ev.hits.length - 1
@@ -476,9 +643,21 @@ export function runBattleSequence(
   for (let i = 0; i < events.length; i++) {
     const ev = events[i]
     const next = new Map<number, number>()
-    const addLive = (a: number, d: number, dState: number, aState: number, p: number) => {
-      const k = enc(a, d, dState, aState)
+    const addLive: LiveSink = (a, d, dState, aState, dSub, aSub, p) => {
+      const k = enc(a, d, dState, aState, dSub, aSub)
       next.set(k, (next.get(k) ?? 0) + p)
+    }
+
+    // みがわり: ステップ開始時に身代わりがある質量を、攻撃が受けたか貫通したかで集計
+    if (hasSubstitute && (ev.kind === 'attack' || ev.kind === 'multiHit' || ev.kind === 'incoming')) {
+      const targetDefender = ev.kind !== 'incoming'
+      const stats = targetDefender ? subD : subA
+      for (const [key, p] of joint) {
+        const st = dec(key)
+        if ((targetDefender ? st.dSub : st.aSub) <= 0) continue
+        if (ev.bypassSubstitute === true) stats.bypassedProb += p
+        else stats.hitProb += p
+      }
     }
 
     // 連続技はヒット単位の連鎖DPをイベント単位で適用（マス単位の switch は通らない）
@@ -486,47 +665,56 @@ export function runBattleSequence(
 
     for (const [key, p] of joint) {
       if (ev.kind === 'multiHit') break
-      const { a, d, dState, aState } = dec(key)
+      const { a, d, dState, aState, dSub, aSub } = dec(key)
 
       switch (ev.kind) {
         case 'attack': {
           for (const [r, rp] of iterDist(ev.dmg)) {
-            applyAttackRoll(a, d, dState, aState, p * rp, r, ev, addLive)
+            applyAttackRoll(a, d, dState, aState, dSub, aSub, p * rp, r, ev, addLive)
           }
           break
         }
         case 'incoming': {
           for (const [r, rp] of iterDist(ev.dmg)) {
-            const na = a - r
-            // 吸収: 相手（防御側）が被ダメに応じて回復（HP上昇なのできのみは発動しない）
-            let nd = d
-            const actual = Math.min(r, a)
-            if (ev.drain && ev.drain > 0) {
-              if (actual > 0) {
-                nd = clamp(d + calcDrainHeal(actual, ev.drain, ev.drainBoosted), 0, defenderMaxHp)
-              }
-            }
-            if (ev.recoil && ev.recoil > 0 && actual > 0) {
-              nd -= Math.max(1, Math.round(actual * ev.recoil))
-            }
-            if (na <= 0) {
-              // 攻撃側瀕死。防御側が自分の反動で同時に瀕死しうる
-              if (nd <= 0) bothFaint += p * rp
-              else faintProb += p * rp
-            } else if (nd <= 0) koProb += p * rp
-            else {
-              const ta = afterAttackerHpChange(a, na, aState, p * rp)
-              addLive(ta.a, nd, dState, ta.state, p * rp)
-            }
+            applyIncomingRoll(a, d, dState, aState, dSub, aSub, p * rp, r, ev, addLive)
           }
           break
         }
         case 'setupTurn': {
-          addLive(a, d, dState, aState, p)
+          addLive(a, d, dState, aState, dSub, aSub, p)
           break
         }
         case 'megaEvolve': {
-          addLive(a, d, dState, aState, p)
+          addLive(a, d, dState, aState, dSub, aSub, p)
+          break
+        }
+        case 'substitute': {
+          // 失敗: 既に身代わりあり / 現在HP ≤ floor(maxHP/4)（コスト0＝最大HP<4 も失敗）
+          if (ev.side === 'defender') {
+            if (dSub > 0) {
+              subD.failedProb += p; subD.failedExistingProb += p
+              addLive(a, d, dState, aState, dSub, aSub, p)
+            } else if (dSubCost <= 0 || d <= dSubCost) {
+              subD.failedProb += p
+              addLive(a, d, dState, aState, dSub, aSub, p)
+            } else {
+              subD.createdProb += p
+              const t = triggerD(d - dSubCost, dState, p)
+              addLive(a, t.d, t.state, aState, dSubCost, aSub, p)
+            }
+          } else {
+            if (aSub > 0) {
+              subA.failedProb += p; subA.failedExistingProb += p
+              addLive(a, d, dState, aState, dSub, aSub, p)
+            } else if (aSubCost <= 0 || a <= aSubCost) {
+              subA.failedProb += p
+              addLive(a, d, dState, aState, dSub, aSub, p)
+            } else {
+              subA.createdProb += p
+              const ta = triggerA(a - aSubCost, aState, p)
+              addLive(ta.a, d, dState, ta.state, dSub, aSubCost, p)
+            }
+          }
           break
         }
         case 'painSplit': {
@@ -534,14 +722,14 @@ export function runBattleSequence(
             // 攻撃側HP固定（総合累積モード）: 防御側のみ均し、攻撃側HPは不変
             const nd0 = clamp(Math.floor((ev.attackerHp + d) / 2), 0, defenderMaxHp)
             const t = triggerD(nd0, dState, p)
-            addLive(a, t.d, t.state, aState, p)
+            addLive(a, t.d, t.state, aState, dSub, aSub, p)
           } else {
             const v = Math.floor((a + d) / 2)
             const na = clamp(v, 0, attackerMaxHp)
             const nd0 = clamp(v, 0, defenderMaxHp)
             const t = triggerD(nd0, dState, p)
             const ta = afterAttackerHpChange(a, na, aState, p)
-            addLive(ta.a, t.d, t.state, ta.state, p)
+            addLive(ta.a, t.d, t.state, ta.state, dSub, aSub, p)
           }
           break
         }
@@ -550,7 +738,7 @@ export function runBattleSequence(
           if (nd0 <= 0) koProb += p
           else {
             const t = triggerD(nd0, dState, p)
-            addLive(a, t.d, t.state, aState, p)
+            addLive(a, t.d, t.state, aState, dSub, aSub, p)
           }
           break
         }
@@ -559,26 +747,26 @@ export function runBattleSequence(
           if (na <= 0) faintProb += p
           else {
             const ta = afterAttackerHpChange(a, na, aState, p)
-            addLive(ta.a, d, dState, ta.state, p)
+            addLive(ta.a, d, dState, ta.state, dSub, aSub, p)
           }
           break
         }
         case 'defenderRecover': {
-          addLive(a, clamp(d + ev.amount, 0, defenderMaxHp), dState, aState, p)
+          addLive(a, clamp(d + ev.amount, 0, defenderMaxHp), dState, aState, dSub, aSub, p)
           break
         }
         case 'attackerRecover': {
-          addLive(clamp(a + ev.amount, 0, attackerMaxHp), d, dState, aState, p)
+          addLive(clamp(a + ev.amount, 0, attackerMaxHp), d, dState, aState, dSub, aSub, p)
           break
         }
         case 'rearmBerry': {
           // リサイクル等: 消費済みのきのみを未消費に戻す（はんすう予約カウントは維持）
           if ((ev.side ?? 'defender') === 'attacker') {
             if (aBerry.active && aBerry.consumedOf(aState) === 1) stepA.rearmProb += p
-            addLive(a, d, dState, aBerry.pack(0, aBerry.cudOf(aState)), p)
+            addLive(a, d, dState, aBerry.pack(0, aBerry.cudOf(aState)), dSub, aSub, p)
           } else {
             if (dBerry.active && dBerry.consumedOf(dState) === 1) stepD.rearmProb += p
-            addLive(a, d, dBerry.pack(0, dBerry.cudOf(dState)), aState, p)
+            addLive(a, d, dBerry.pack(0, dBerry.cudOf(dState)), aState, dSub, aSub, p)
           }
           break
         }
@@ -591,7 +779,7 @@ export function runBattleSequence(
             if (nd0 <= 0) koProb += p
             else {
               const t = triggerD(nd0, dState, p)
-              addLive(na, t.d, t.state, aState, p) // 攻撃側はHP上昇なのできのみは発動しない
+              addLive(na, t.d, t.state, aState, dSub, aSub, p) // 攻撃側はHP上昇なのできのみは発動しない
             }
           } else {
             const actual = Math.min(ev.amount, a)
@@ -600,7 +788,7 @@ export function runBattleSequence(
             if (na <= 0) faintProb += p
             else {
               const ta = afterAttackerHpChange(a, na, aState, p)
-              addLive(ta.a, nd, dState, ta.state, p) // 防御側はHP上昇なのできのみは発動しない
+              addLive(ta.a, nd, dState, ta.state, dSub, aSub, p) // 防御側はHP上昇なのできのみは発動しない
             }
           }
           break
@@ -614,18 +802,20 @@ export function runBattleSequence(
     // noTurnBoundary 付き攻撃（1ターン内の中間ヒット）はターンを終了させない。
     const isTurnBoundary =
       ((ev.kind === 'attack' || ev.kind === 'multiHit') && ev.noTurnBoundary !== true) ||
-      ev.kind === 'setupTurn'
+      ev.kind === 'setupTurn' || ev.kind === 'substitute'
     const needsBoundary =
       (dBerry.active && (dBerry.cudEnabled || dBerry.harvestChance > 0)) ||
       (aBerry.active && (aBerry.cudEnabled || aBerry.harvestChance > 0))
     if (isTurnBoundary && needsBoundary) {
       const after = new Map<number, number>()
-      const addAfter = (a: number, d: number, dState: number, aState: number, p: number) => {
-        const k = enc(a, d, dState, aState)
+      const addAfter = (
+        a: number, d: number, dState: number, aState: number, dSub: number, aSub: number, p: number,
+      ) => {
+        const k = enc(a, d, dState, aState, dSub, aSub)
         after.set(k, (after.get(k) ?? 0) + p)
       }
       for (const [key, p] of joint) {
-        const { a, d, dState, aState } = dec(key)
+        const { a, d, dState, aState, dSub, aSub } = dec(key)
 
         // はんすう: cud カウントダウン（2→1、1→今ターン末に再回復）
         let nd = d
@@ -652,7 +842,7 @@ export function runBattleSequence(
         if (aBerry.active && aBerry.consumedOf(aState) === 1) stepA.rearmProb += p * aBerry.harvestChance
         for (const db of harvestBranches(dBerry, dBerry.consumedOf(dState), dCud)) {
           for (const ab of harvestBranches(aBerry, aBerry.consumedOf(aState), aCud)) {
-            addAfter(na, nd, db.state, ab.state, p * db.prob * ab.prob)
+            addAfter(na, nd, db.state, ab.state, dSub, aSub, p * db.prob * ab.prob)
           }
         }
       }
@@ -664,10 +854,14 @@ export function runBattleSequence(
     const dDist = new Map<number, number>()
     let bothAlive = 0
     for (const [key, p] of joint) {
-      const { a, d } = dec(key)
+      const { a, d, dSub, aSub } = dec(key)
       aDist.set(a, (aDist.get(a) ?? 0) + p)
       dDist.set(d, (dDist.get(d) ?? 0) + p)
       bothAlive += p
+      if (hasSubstitute) {
+        if (dSub > 0) recordSubUp(subD, dSub, p)
+        if (aSub > 0) recordSubUp(subA, aSub, p)
+      }
     }
     const step: SeqStepResult = {
       label: opts.labels?.[i] ?? `ステップ ${i + 1}`,
@@ -686,6 +880,11 @@ export function runBattleSequence(
       totalA.healExpected += stepA.healExpected
       stepD = newBerryStats()
       stepA = newBerryStats()
+    }
+    if (hasSubstitute) {
+      step.substitute = { defender: subD, attacker: subA }
+      subD = newSubStats()
+      subA = newSubStats()
     }
     steps.push(step)
   }

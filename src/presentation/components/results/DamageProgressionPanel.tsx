@@ -18,6 +18,7 @@ import {
 import { EventRow } from './EventRow'
 import { PassiveGhostRow } from './PassiveGhostRow'
 import { BerryGhostRow } from './BerryGhostRow'
+import { SubstituteGhostRow } from './SubstituteGhostRow'
 import { ProgressionTabs } from './ProgressionTabs'
 import { findInsertEventAction, type InsertEventCtx } from './eventInsertActions'
 import { passiveToManualEvent } from './passiveCatalogUtils'
@@ -103,12 +104,13 @@ export function DamageProgressionPanel({ defenderMaxHp }: DamageProgressionPanel
   )
   // きのみ（オボン/混乱実）の発動行。発動はエンジン内の乱数依存なので、シミュレーション結果の
   // ステップ統計から「そのイベント中に発動した確率」として読み取り専用で表示する
-  const { berryRowsByEventId } = useBattleSequence()
+  const { berryRowsByEventId, substituteRowsByEventId } = useBattleSequence()
   const hasGhostRows =
     passiveSchedule.start.length > 0 ||
     passiveSchedule.trailing.length > 0 ||
     Object.keys(passiveSchedule.afterEvent).length > 0 ||
-    Object.keys(berryRowsByEventId).length > 0
+    Object.keys(berryRowsByEventId).length > 0 ||
+    Object.keys(substituteRowsByEventId).length > 0
 
   // 挿入直後のハイライト。固定化は複数イベントを一度に挿入するため集合で持つ
   const [highlightedEventIds, setHighlightedEventIds] = useState<ReadonlySet<string>>(EMPTY_IDS)
@@ -197,6 +199,8 @@ export function DamageProgressionPanel({ defenderMaxHp }: DamageProgressionPanel
       addMegaEvolve(dispatch.side, targetId)
     } else if (dispatch.type === 'rearmBerry') {
       addRearmBerry(dispatch.side, targetId)
+    } else if (dispatch.type === 'substitute') {
+      addEventAfter(targetId, { kind: 'substitute', side: dispatch.side })
     }
   }
 
@@ -283,6 +287,7 @@ export function DamageProgressionPanel({ defenderMaxHp }: DamageProgressionPanel
             onInsertNow={insertNowHandler(passiveSchedule.start)}
           />
           <BerryGhostRow items={berryRowsByEventId[BERRY_ROWS_START_KEY] ?? []} />
+          <SubstituteGhostRow items={substituteRowsByEventId[BERRY_ROWS_START_KEY] ?? []} />
           {events.map((ev, idx) => (
             <Fragment key={ev.id}>
               <EventRow
@@ -311,6 +316,7 @@ export function DamageProgressionPanel({ defenderMaxHp }: DamageProgressionPanel
                 onInsertNow={insertNowHandler(passiveSchedule.afterEvent[ev.id] ?? [])}
               />
               <BerryGhostRow items={berryRowsByEventId[ev.id] ?? []} />
+              <SubstituteGhostRow items={substituteRowsByEventId[ev.id] ?? []} />
             </Fragment>
           ))}
           <PassiveGhostRow
@@ -319,6 +325,7 @@ export function DamageProgressionPanel({ defenderMaxHp }: DamageProgressionPanel
             onInsertNow={insertNowHandler(passiveSchedule.trailing)}
           />
           <BerryGhostRow items={berryRowsByEventId[BERRY_ROWS_TRAILING_KEY] ?? []} />
+          <SubstituteGhostRow items={substituteRowsByEventId[BERRY_ROWS_TRAILING_KEY] ?? []} />
         </div>
       ) : (
         <div className="text-xs text-fg-faint text-center py-1">

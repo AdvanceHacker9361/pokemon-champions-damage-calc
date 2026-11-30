@@ -7,8 +7,8 @@
  * - 状態は使用者が次に技を使った時点で終了する。
  *
  * 時系列（`progressionStore.events`）では次のように対応づける:
- * - 攻撃側が動く   = `attack` イベント / `setupTurn(side='attacker')`
- * - 防御側が動く   = `incoming` イベント / `setupTurn(side='defender')`
+ * - 攻撃側が動く   = `attack` イベント / `setupTurn(side='attacker')` / `substitute(side='attacker')`
+ * - 防御側が動く   = `incoming` イベント / `setupTurn(side='defender')` / `substitute(side='defender')`
  *
  * 与ダメイベントは「加算した時点の防御側トグル状態」で既に2倍が織り込まれていることが
  * あるため、倍率は 2 倍・等倍・0.5 倍（織り込み済みだが状態が終了している）の3値になる。
@@ -96,8 +96,9 @@ export function resolveGlaiveRushDoubling(
         defenderVulnerable = ev.moveName === GLAIVE_RUSH_MOVE_NAME
         break
       }
-      case 'setupTurn': {
-        // 補助技も「技を使った」に含まれるため、その側の状態を終了させる
+      case 'setupTurn':
+      case 'substitute': {
+        // 補助技（みがわり含む）も「技を使った」に含まれるため、その側の状態を終了させる
         if (ev.side === 'attacker') attackerVulnerable = false
         else if (ev.side === 'defender') defenderVulnerable = false
         break

@@ -16,8 +16,12 @@ import {
   runBattleSequence,
   type SeqEvent,
   type BattleSequenceResult,
+  type SeqStepSubstituteStats,
 } from '@/domain/calculators/BattleSequenceCalc'
-import { expandAttackEvent, needsCritPass } from '@/presentation/hooks/expandAttackEvent'
+import { resolveSubstituteBypass } from '@/domain/calculators/SubstituteBypass'
+import {
+  expandAttackEvent, needsCritPass, resolveAttackBypassesSubstitute,
+} from '@/presentation/hooks/expandAttackEvent'
 import { recoilRateForMove } from '@/domain/calculators/RecoilCalc'
 import { resolveGlaiveRushDoubling, glaiveRushScaleOf } from '@/domain/calculators/GlaiveRushState'
 import { toBerryOption } from '@/presentation/hooks/berryOption'
@@ -69,6 +73,17 @@ export interface BerryGhostItem {
   cudChew: boolean
 }
 
+/** タイムラインに描画するみがわりの読み取り専用行（1ステップ・片側ぶん） */
+export interface SubstituteGhostItem {
+  side: 'attacker' | 'defender'
+  stepLabel: string
+  stepKind: SeqEvent['kind']
+  /** エンジンのステップ統計そのまま（確率は分布全体に対する質量） */
+  stats: SeqStepSubstituteStats
+  /** 貫通理由（このステップの攻撃が貫通しうる場合のみ。例: 'すじがねいり' / '音技'） */
+  bypassReason?: string
+}
+
 /** 先頭（開始時の常時効果）に属するステップのきのみ行のキー */
 export const BERRY_ROWS_START_KEY = '__start__'
 /** 末尾（追加ターンの常時効果）に属するステップのきのみ行のキー */
@@ -76,6 +91,20 @@ export const BERRY_ROWS_TRAILING_KEY = '__trailing__'
 
 /** 表示対象とする最小確率（0.05%） */
 const BERRY_ROW_EPS = 0.0005
+
+const SUBSTITUTE_ROW_EPS = 0.0005
+
+/** そのステップでみがわりに関する出来事（作成/失敗・被弾・破壊・貫通）があったか */
+function hasSubstituteActivity(s: SeqStepSubstituteStats): boolean {
+  return s.createdProb > SUBSTITUTE_ROW_EPS || s.failedProb > SUBSTITUTE_ROW_EPS
+    || s.hitProb > SUBSTITUTE_ROW_EPS || s.brokenProb > SUBSTITUTE_ROW_EPS
+    || s.bypassedProb > SUBSTITUTE_ROW_EPS
+}
+
+/** 攻撃側の特性が みがわり貫通 特性ならその名前（表示用）。それ以外は '特性' */
+function attackerBypassAbilityName(ability: string): string {
+  return resolveSubstituteBypass({ attackerAbility: ability, move: { flags: {} } }).bypass ? ability : '特性'
+}
 
 export interface BattleSequenceComputed {
   /** シーケンス出力（生存率・各ステップHP）を表示すべきか */
@@ -102,6 +131,11 @@ export interface BattleSequenceComputed {
   berryRowsByEventId: Record<string, BerryGhostItem[]>
   /** きのみの全体統計（`result.berrySummary`） */
   berrySummary: BattleSequenceResult['berrySummary']
+  /**
+   * みがわりの行（`result` のステップ統計から導出。キーは `berryRowsByEventId` と同じ）。
+   * 時系列に みがわり イベントが無ければ空。
+   */
+  substituteRowsByEventId: Record<string, SubstituteGhostItem[]>
 }
 
 const EMPTY_SCHEDULE: PassiveSchedule = {
@@ -199,13 +233,15 @@ export function useBattleSequence(): BattleSequenceComputed {
     // 計算自体は実行する（useAccumulatedDamage が result を再利用する）
     // きのみ設定時も同様に計算する（時系列にきのみ発動行を出すため。showSequence は変えない）
     const hasBerry = defenderBerryCfg.amount > 0 || attackerBerryCfg.amount > 0
-    const shouldCompute = showSequence || effectivePassives.length > 0 || hasBerry
+    // 防御側のみがわりだけの構成も、時系列のみがわり行のために計算する（showSequence は変えない）
+    const hasSubstitute = events.some(ev => ev.kind === 'substitute')
+    const shouldCompute = showSequence || effectivePassives.length > 0 || hasBerry || hasSubstitute
 
     if (!shouldCompute || !attacker.pokemonId || !defender.pokemonId) {
       return {
         showSequence: false, attackerMaxHp, defenderMaxHp,
         resolved: [], result: null, critResult: null, passiveSchedule: EMPTY_SCHEDULE,
-        berryRowsByEventId: {}, berrySummary: undefined,
+        berryRowsByEventId: {}, berrySummary: undefined, substituteRowsByEventId: {},
       }
     }
 
@@ -281,6 +317,8 @@ export function useBattleSequence(): BattleSequenceComputed {
     const labels: string[] = []
     /** 各 SeqEvent ステップが属する progression event の id（きのみ行の配置先） */
     const stepEventIds: string[] = []
+    /** ステップ添字 → そのステップの攻撃のみがわり貫通理由（貫通する攻撃のみ） */
+    const stepBypassReasons = new Map<number, string>()
     let currentOwner = BERRY_ROWS_START_KEY
     const resolved: ResolvedEvent[] = []
 
@@ -341,8 +379,14 @@ export function useBattleSequence(): BattleSequenceComputed {
           const glaiveTag = glaive.doubled ? '（被ダメ2倍）' : ''
           // usages 展開（マルチスケイル/半減実: 全体の1発目のみ rolls、以降 rawRolls）。
           // 攻撃側HPを実HPで追跡するモードなので吸収・反動も SeqEvent に載せる。
+          // みがわり貫通: 加算時に保存した判定（旧データは技の音技フラグ）
+          const bypassSubstitute = resolveAttackBypassesSubstitute(ev)
+          const bypassReason = bypassSubstitute
+            ? (move?.flags?.sound === true ? '音技' : attackerBypassAbilityName(attacker.effectiveAbility))
+            : undefined
           const expanded = expandAttackEvent(ev, {
             mode: 'sequenceTrackedAttacker',
+            bypassSubstitute,
             isFirstOverall: attackSeen === 1,
             firstHadMultiscale,
             drain: drainRate,
@@ -361,6 +405,7 @@ export function useBattleSequence(): BattleSequenceComputed {
           const attackTurnStart = turnStartOf(ev.id)
           expanded.normal.forEach((seqEv, u) => {
             const usageSuffix = ev.usages > 1 ? ` ${u + 1}/${ev.usages}` : ''
+            if (bypassReason) stepBypassReasons.set(seqEvents.length, bypassReason)
             seqEvents.push(seqEv)
             critSeqEvents.push(expanded.crit[u])
             labels.push(`与ダメ ${ev.label}${critTag}${glaiveTag}${drainTag}${recoilTag}${usageSuffix}`)
@@ -397,7 +442,17 @@ export function useBattleSequence(): BattleSequenceComputed {
           const recoilTag = recoil ? `（相手反動${Math.round(recoil * 100)}%）` : ''
           const glaiveTag = incomingDoubled ? '（被ダメ2倍）' : ''
           const label = `攻撃側被ダメ ${ev.moveName}${ev.crit ? '（急所）' : ''}${glaiveTag}${drainTag}${recoilTag}`
-          pushSeq({ kind: 'incoming', dmg: rolls, drain, drainBoosted, recoil }, label)
+          // みがわり貫通: その時点（メガシンカ前後）の防御側の実効特性と技で判定
+          const bypass = move
+            ? resolveSubstituteBypass({ attackerAbility: seqDefender.abilityName, move })
+            : { bypass: false, reason: null }
+          if (bypass.bypass) {
+            stepBypassReasons.set(seqEvents.length, bypass.reason === 'sound' ? '音技' : seqDefender.abilityName)
+          }
+          pushSeq({
+            kind: 'incoming', dmg: rolls, drain, drainBoosted, recoil,
+            ...(bypass.bypass ? { bypassSubstitute: true } : {}),
+          }, label)
           resolved.push({ event: ev, label, glaiveRushDoubled: incomingDoubled })
           break
         }
@@ -405,6 +460,12 @@ export function useBattleSequence(): BattleSequenceComputed {
           const side = ev.side === 'attacker' ? '攻撃側' : '防御側'
           const label = ev.label?.trim() || `${side}補助技使用`
           pushSeq({ kind: 'setupTurn', side: ev.side }, label)
+          resolved.push({ event: ev, label })
+          break
+        }
+        case 'substitute': {
+          const label = `みがわり（${ev.side === 'attacker' ? '攻撃側' : '防御側'}）`
+          pushSeq({ kind: 'substitute', side: ev.side }, label)
           resolved.push({ event: ev, label })
           break
         }
@@ -474,7 +535,7 @@ export function useBattleSequence(): BattleSequenceComputed {
       return {
         showSequence, attackerMaxHp, defenderMaxHp, resolved,
         result: null, critResult: null, passiveSchedule,
-        berryRowsByEventId: {}, berrySummary: undefined,
+        berryRowsByEventId: {}, berrySummary: undefined, substituteRowsByEventId: {},
       }
     }
 
@@ -517,9 +578,31 @@ export function useBattleSequence(): BattleSequenceComputed {
       }
     })
 
+    // みがわり行: 作成/失敗・身代わりが受けた・貫通 のあったステップ → 属するイベントの直後
+    const substituteRowsByEventId: Record<string, SubstituteGhostItem[]> = {}
+    result.steps.forEach((step, i) => {
+      if (!step.substitute) return
+      const sides = [
+        ['defender', step.substitute.defender],
+        ['attacker', step.substitute.attacker],
+      ] as const
+      for (const [side, stats] of sides) {
+        if (!hasSubstituteActivity(stats)) continue
+        const key = stepEventIds[i] ?? BERRY_ROWS_TRAILING_KEY
+        const reason = stats.bypassedProb > SUBSTITUTE_ROW_EPS ? stepBypassReasons.get(i) : undefined
+        ;(substituteRowsByEventId[key] ??= []).push({
+          side,
+          stepLabel: step.label,
+          stepKind: seqEvents[i].kind,
+          stats,
+          ...(reason ? { bypassReason: reason } : {}),
+        })
+      }
+    })
+
     return {
       showSequence, attackerMaxHp, defenderMaxHp, resolved, result, critResult, passiveSchedule,
-      berryRowsByEventId, berrySummary: result.berrySummary,
+      berryRowsByEventId, berrySummary: result.berrySummary, substituteRowsByEventId,
     }
   }, [
     events, passiveEffects,

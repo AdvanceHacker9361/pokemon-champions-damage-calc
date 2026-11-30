@@ -1,4 +1,5 @@
 import type { BattleSequenceResult, SeqStepResult } from '@/domain/calculators/BattleSequenceCalc'
+import { substituteBadgeText } from './substituteGhostText'
 
 const BERRY_EPS = 0.0005
 
@@ -19,6 +20,17 @@ function berryBadges(step: SeqStepResult): { key: string; text: string; title: s
       text: `🍒${short} ${pct}%`,
       title: `${short === '防' ? '防御側' : '攻撃側'}のきのみがこのステップで発動した確率 ${(stats.triggerProb * 100).toFixed(1)}%${cud} / 期待回復 ${stats.healExpected.toFixed(1)}`,
     })
+  }
+  return out
+}
+
+/** ステップ行のみがわりバッジ（🛡防 残3〜18 / 🛡防 破壊63%） */
+function substituteBadges(step: SeqStepResult): { key: string; text: string }[] {
+  if (!step.substitute) return []
+  const out: { key: string; text: string }[] = []
+  for (const side of ['defender', 'attacker'] as const) {
+    const text = substituteBadgeText(step.substitute[side], side)
+    if (text) out.push({ key: side, text })
   }
   return out
 }
@@ -102,6 +114,15 @@ export function SequenceResultPanel({ seqResult, attackerName, defenderName }: S
                         key={b.key}
                         title={b.title}
                         className="ml-1.5 whitespace-nowrap rounded border border-edge px-1 font-mono text-[10px] text-success"
+                      >
+                        {b.text}
+                      </span>
+                    ))}
+                    {substituteBadges(s).map(b => (
+                      <span
+                        key={`sub-${b.key}`}
+                        title="みがわり（身代わり）の状態: 残HPは身代わりが残っているマスでの範囲、破壊はこのステップで壊れた確率"
+                        className="ml-1.5 whitespace-nowrap rounded border border-edge px-1 font-mono text-[10px] text-accent"
                       >
                         {b.text}
                       </span>

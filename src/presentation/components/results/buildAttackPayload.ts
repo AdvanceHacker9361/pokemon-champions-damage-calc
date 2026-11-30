@@ -2,6 +2,8 @@ import type { DamageResult } from '@/domain/models/DamageResult'
 import type { MultiHitData } from '@/domain/models/Move'
 import { calcChildRolls } from '@/domain/calculators/RollAggregation'
 import type { AttackPayload } from '@/presentation/store/progressionStore'
+import { MoveRepository } from '@/data/repositories/MoveRepository'
+import { resolveSubstituteBypass } from '@/domain/calculators/SubstituteBypass'
 
 export interface BuildAttackPayloadParams {
   attackerName: string
@@ -37,6 +39,11 @@ export interface BuildAttackPayloadParams {
   weakArmorVariableRawRollsByHit?: number[][]
   /** くだけるよろい/じきゅうりょく + 変動連続技: 3〜5発目ロール（急所時） */
   weakArmorVariableRawCritRollsByHit?: number[][]
+  /**
+   * 攻撃側の実効特性（みがわり貫通判定用: すりぬけ・すじがねいり）。
+   * 指定時は `resolveSubstituteBypass` で `bypassesSubstitute` を解決して保存する。
+   */
+  attackerAbility?: string
 }
 
 /** ヒット別ロールの組（通常・2回目以降・急所・急所2回目以降） */
@@ -66,7 +73,14 @@ export function buildAttackPayload(params: BuildAttackPayloadParams): AttackPayl
     perHitRolls: escalatingPerHit, critPerHitRolls: escalatingCritPerHit,
     weakArmorPerHitRolls, weakArmorCritPerHitRolls,
     weakArmorVariableRawRollsByHit, weakArmorVariableRawCritRollsByHit,
+    attackerAbility,
   } = params
+
+  // みがわり貫通（音技・すりぬけ・すじがねいり）。判定は唯一の判定元 resolveSubstituteBypass
+  const moveRecord = MoveRepository.findByName(moveName)
+  const bypassesSubstitute = attackerAbility !== undefined && moveRecord
+    ? resolveSubstituteBypass({ attackerAbility, move: moveRecord }).bypass
+    : undefined
 
   const critLabel = isCritical ? '(急所)' : ''
   const disguiseFlatDmg = isDisguiseIntact ? Math.floor(defenderMaxHp / 8) : 0
@@ -255,5 +269,6 @@ export function buildAttackPayload(params: BuildAttackPayloadParams): AttackPayl
     firstHitNullified: nullifyFirstHit,
     firstHitFixedDamage: disguiseFlatDmg > 0 ? disguiseFlatDmg : undefined,
     defenderGlaiveRush: defenderGlaiveRush === true ? true : undefined,
+    bypassesSubstitute,
   }
 }

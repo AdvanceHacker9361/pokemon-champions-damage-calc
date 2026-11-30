@@ -1,5 +1,7 @@
 import type { ProgressionEvent } from '@/presentation/store/progressionStore'
 import type { DmgDist, SeqEvent } from '@/domain/calculators/BattleSequenceCalc'
+import { MoveRepository } from '@/data/repositories/MoveRepository'
+import { resolveSubstituteBypass } from '@/domain/calculators/SubstituteBypass'
 
 export type AttackEvent = Extract<ProgressionEvent, { kind: 'attack' }>
 
@@ -32,6 +34,11 @@ export interface AttackExpandParams {
    * ばけのかわ等の固定ダメージ（`firstHitFixedDamage`）は技のダメージではないため対象外。
    */
   damageScale?: number
+  /**
+   * 防御側のみがわりを貫通するか（両モード共通で SeqEvent に載る）。
+   * 未指定なら `resolveAttackBypassesSubstitute(e)`（保存値 → 技の音技フラグ）で決める。
+   */
+  bypassSubstitute?: boolean
 }
 
 export interface ExpandedAttack {
@@ -39,6 +46,22 @@ export interface ExpandedAttack {
   normal: SeqEvent[]
   /** 急所混合版。normal と同じく **必ず usages 個**（連続技は1使用=1つの multiHit） */
   crit: SeqEvent[]
+}
+
+/**
+ * 与ダメイベントが防御側のみがわりを貫通するか。
+ * 加算時に保存した `bypassesSubstitute` を優先し、旧データ（未保存）は技名から音技フラグで判定する
+ * （特性は加算時点の値が残っていないため、旧データでは すりぬけ・すじがねいり を考慮できない）。
+ */
+export function resolveAttackBypassesSubstitute(
+  e: Pick<AttackEvent, 'bypassesSubstitute' | 'moveName'>,
+): boolean {
+  if (e.bypassesSubstitute !== undefined) return e.bypassesSubstitute
+  if (!e.moveName) return false
+  const move = MoveRepository.findByName(e.moveName)
+  if (!move) return false
+  // 判定は唯一の判定元 resolveSubstituteBypass に委ねる（特性不明なので空文字）
+  return resolveSubstituteBypass({ attackerAbility: '', move }).bypass
 }
 
 /** 通常ロール + 急所ロールを critChance で混合した1発分の分布Map */
@@ -125,11 +148,14 @@ export function expandAttackEvent(e: AttackEvent, params: AttackExpandParams): E
   const drainBoosted = tracked ? params.drainBoosted : undefined
   const recoil = tracked ? params.recoil : undefined
 
+  // みがわり貫通はフラグが立つときだけキーを載せる（従来の SeqEvent 形状を変えない）
+  const bypass = (params.bypassSubstitute ?? resolveAttackBypassesSubstitute(e))
+    ? { bypassSubstitute: true as const } : {}
   const atk = (dmg: DmgDist): SeqEvent =>
-    ({ kind: 'attack', dmg, drain, drainBoosted, recoil })
+    ({ kind: 'attack', dmg, drain, drainBoosted, recoil, ...bypass })
   const hitCountDist = e.variableHitDist && e.variableHitDist.length > 0 ? e.variableHitDist : undefined
   const multi = (hits: DmgDist[]): SeqEvent =>
-    ({ kind: 'multiHit', hits, hitCountDist, drain, drainBoosted, recoil })
+    ({ kind: 'multiHit', hits, hitCountDist, drain, drainBoosted, recoil, ...bypass })
 
   /** きょけんとつげき後の被ダメ補正。すべてのロール系配列へ一律に適用する */
   const scale = params.damageScale ?? 1

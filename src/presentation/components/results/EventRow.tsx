@@ -5,6 +5,7 @@ import type { TurnRange } from '@/domain/models/PassiveEffect'
 import { EventInsertPopover } from './EventInsertMenu'
 import type { InsertEventCtx } from './eventInsertActions'
 import type { GlaiveRushScale } from '@/domain/calculators/GlaiveRushState'
+import { substituteEventText } from './substituteGhostText'
 
 const RECOVER_FRACTIONS = [
   { label: '1/3', num: 1, den: 3 },
@@ -59,7 +60,7 @@ function timelineRowClass(tone: TimelineRowTone) {
   }
 }
 
-/** attack/setupTurn 行の「T{n}」チップ。usages>1 の attack は「T{a}–{b}」 */
+/** attack/setupTurn/substitute 行の「T{n}」チップ。usages>1 の attack は「T{a}–{b}」 */
 function TurnChip({ turnRange }: { turnRange?: TurnRange }) {
   if (!turnRange || turnRange.startTurn <= 0) return null
   const text = turnRange.endTurn > turnRange.startTurn
@@ -218,6 +219,27 @@ export function EventRow({
             className="input-base min-w-[7rem] max-w-full text-xs px-1 py-0.5"
           />
           <span className="text-[10px] text-fg-faint">ターン経過</span>
+        </div>
+      </TimelineRow>
+    )
+  }
+
+  if (ev.kind === 'substitute') {
+    const sideLabel = ev.side === 'attacker' ? '攻撃側' : '防御側'
+    const maxHp = ev.side === 'attacker' ? attackerMaxHp : defenderMaxHp
+    return (
+      <TimelineRow {...rowProps} tone="default">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <TurnChip turnRange={turnRange} />
+          <span className="font-semibold text-fg-muted">🛡 みがわり（{sideLabel}）</span>
+          {maxHp > 0 && (
+            <span
+              className="font-mono text-fg-muted"
+              title="現在HPが最大HPの1/4以下、または既に身代わりがある場合は失敗します（失敗率は下の行に表示）"
+            >
+              {substituteEventText(maxHp)}
+            </span>
+          )}
         </div>
       </TimelineRow>
     )

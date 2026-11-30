@@ -169,6 +169,12 @@ export function useAccumulatedDamage(defenderMaxHp: number): AccumulatedDamage {
         case 'megaEvolve': {
           break
         }
+        case 'substitute': {
+          // 防御側のみがわりは防御側HP・被弾先を変えるため累積でも反映する。
+          // 攻撃側のみがわりは hasSequenceImpact が true になり統合パスへ入るのでここでは無視
+          if (ev.side === 'defender') pushBoth({ kind: 'substitute', side: 'defender' })
+          break
+        }
         case 'leechSeed': {
           // 攻撃側HP固定パスでは植え主側の回復は追跡できないため、被ダメ側だけを反映する
           // （通常は hasSequenceImpact が true になり統合パスへ入るのでここは保険）

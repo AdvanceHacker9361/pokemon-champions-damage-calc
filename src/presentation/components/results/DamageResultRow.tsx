@@ -279,6 +279,8 @@ export function DamageResultRow(props: DamageResultRowProps) {
       weakArmorCritPerHitRolls: weakArmorCritPerHitResults?.map(r => Array.from(r.rolls)),
       weakArmorVariableRawRollsByHit,
       weakArmorVariableRawCritRollsByHit,
+      // みがわり貫通（結果行のバッジと同じ resolveSubstituteBypass で解決）
+      attackerAbility,
     })
     addEntry(payload)
     setAdded(true)

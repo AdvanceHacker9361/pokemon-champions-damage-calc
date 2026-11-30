@@ -17,13 +17,15 @@ describe('EventInsertMenu catalog', () => {
     expect(INSERT_EVENT_GROUP_LABELS.manual).toBe('手動HP補正')
   })
 
-  it('ターン進行グループに規定の8アクションが揃っている', () => {
+  it('ターン進行グループに規定の10アクションが揃っている', () => {
     const turnKeys = INSERT_EVENT_ACTIONS.filter(a => a.group === 'turn').map(a => a.key)
     expect(turnKeys).toEqual([
       'incoming',
       'painSplit',
       'setupTurn-attacker',
       'setupTurn-defender',
+      'substitute-defender',
+      'substitute-attacker',
       'megaEvolve-attacker',
       'megaEvolve-defender',
       'rearmBerry-attacker',
@@ -110,6 +112,16 @@ describe('dispatch 種別の整合性', () => {
     const defender = findInsertEventAction('rearmBerry-defender')!
     expect(attacker.dispatch).toEqual({ type: 'rearmBerry', side: 'attacker' })
     expect(defender.dispatch).toEqual({ type: 'rearmBerry', side: 'defender' })
+  })
+
+  it('substitute-* は substitute ディスパッチかつ side が key と一致・ラベルに側を明示', () => {
+    const attacker = findInsertEventAction('substitute-attacker')!
+    const defender = findInsertEventAction('substitute-defender')!
+    expect(attacker.dispatch).toEqual({ type: 'substitute', side: 'attacker' })
+    expect(defender.dispatch).toEqual({ type: 'substitute', side: 'defender' })
+    expect(attacker.label).toContain('みがわり（攻撃側）')
+    expect(defender.label).toContain('みがわり（防御側）')
+    expect(attacker.group).toBe('turn')
   })
 
   it('残りは event ディスパッチで kind が key と一致', () => {

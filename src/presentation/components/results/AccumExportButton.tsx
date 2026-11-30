@@ -14,6 +14,7 @@ import {
   BERRY_ROWS_TRAILING_KEY,
 } from '@/presentation/hooks/useBattleSequence'
 import { berryItemText } from './berryGhostText'
+import { substituteEventText, substituteItemTexts } from './substituteGhostText'
 
 function formatProb(prob: number): string {
   if (prob >= 1.0) return '確定KO'
@@ -65,7 +66,7 @@ export function AccumExportButton() {
   const attackerMaxHp = attackerBaseHp > 0 ? calculateHP(attackerBaseHp, attackerSpHp) : 0
   const accum = useAccumulatedDamage(defenderMaxHp)
   // きのみ発動行（時系列の行と同じ内容を、発動したイベントの直後に出力）
-  const { berryRowsByEventId } = useBattleSequence()
+  const { berryRowsByEventId, substituteRowsByEventId } = useBattleSequence()
   // きょけんとつげき後の自動補正（フック・時系列UIと同一の純粋関数）
   const glaiveScales = resolveGlaiveRushDoubling(events, {
     initialAttackerVulnerable: attackerGlaiveRush,
@@ -81,6 +82,9 @@ export function AccumExportButton() {
 
     const pushBerryLines = (key: string) => {
       for (const item of berryRowsByEventId[key] ?? []) lines.push(`  ${berryItemText(item)}`)
+      for (const item of substituteRowsByEventId[key] ?? []) {
+        for (const text of substituteItemTexts(item)) lines.push(`  ${text}`)
+      }
     }
     pushBerryLines(BERRY_ROWS_START_KEY)
 
@@ -99,6 +103,11 @@ export function AccumExportButton() {
         case 'painSplit': lines.push('痛み分け（両者HP平均化）'); break
         case 'incoming': lines.push(`攻撃側被ダメ ${ev.moveName ?? '(未選択)'}${ev.crit ? '（急所）' : ''}${glaiveRushScaleOf(glaiveScales, ev.id).doubled ? '(被ダメ2倍)' : ''}`); break
         case 'setupTurn': lines.push(ev.label?.trim() || `${ev.side === 'attacker' ? '攻撃側' : '防御側'}補助技使用`); break
+        case 'substitute': {
+          const maxHp = ev.side === 'attacker' ? attackerMaxHp : defenderMaxHp
+          lines.push(`みがわり（${ev.side === 'attacker' ? '攻撃側' : '防御側'}）: ${substituteEventText(maxHp)}`)
+          break
+        }
         case 'megaEvolve': lines.push(`${ev.side === 'attacker' ? '攻撃側' : '防御側'}メガシンカ`); break
         case 'defenderConst': lines.push(`${ev.label ?? '防御側ダメ'}: ${ev.amount}`); break
         case 'attackerConst': lines.push(`${ev.label ?? '攻撃側ダメ'}: ${ev.amount}`); break
