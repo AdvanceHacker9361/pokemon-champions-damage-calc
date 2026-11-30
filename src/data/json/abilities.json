@@ -1478,5 +1478,10 @@
     "name": "はどうのぼうご",
     "nameEn": "Aura Guard",
     "calcTag": "aura-guard"
+  },
+  {
+    "name": "とくじょう",
+    "nameEn": "Premium Grade",
+    "calcTag": "premium-grade"
   }
 ]

@@ -8415,7 +8415,8 @@
       "もらいび",
       "ほのおのからだ"
     ],
-    "weight": 430
+    "weight": 430,
+    "megaEvolutionKey": "mega-heatran"
   },
   {
     "id": 486,
@@ -16921,7 +16922,8 @@
       "しれいとう",
       "よびみず"
     ],
-    "weight": 8
+    "weight": 8,
+    "megaEvolutionKey": "mega-tatsugiri"
   },
   {
     "id": 979,

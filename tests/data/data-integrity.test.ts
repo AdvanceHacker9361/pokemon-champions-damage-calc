@@ -865,3 +865,71 @@ describe('Reg.M-C data', () => {
     expect(ascii, `English ability names remain: ${ascii.join(', ')}`).toEqual([])
   })
 })
+
+describe('Reg.M-D data', () => {
+  it('Reg.M-D megas should be pinned and referenced from base species', () => {
+    const byKey = new Map(mega.map(m => [m.key, m]))
+
+    expect(byKey.get('mega-heatran')).toMatchObject({
+      basePokemonId: 485,
+      name: 'メガヒードラン',
+      nameEn: 'Mega Heatran',
+      types: ['ほのお', 'はがね'],
+      baseStats: { hp: 91, atk: 120, def: 106, spa: 175, spd: 141, spe: 67 },
+      ability: 'みずがため',
+      weight: 570,
+    })
+    expect(byKey.get('mega-tatsugiri')).toMatchObject({
+      basePokemonId: 978,
+      name: 'メガシャリタツ',
+      nameEn: 'Mega Tatsugiri',
+      types: ['ドラゴン', 'みず'],
+      baseStats: { hp: 68, atk: 65, def: 90, spa: 135, spd: 125, spe: 92 },
+      ability: 'とくじょう',
+      weight: 24,
+    })
+
+    const byId = new Map(pokemon.map(p => [p.id, p]))
+    expect(byId.get(485)?.megaEvolutionKey).toBe('mega-heatran')
+    expect(byId.get(978)?.megaEvolutionKey).toBe('mega-tatsugiri')
+  })
+
+  it('とくじょう（Premium Grade）が収録されている', () => {
+    const a = abilities.find(x => x.name === 'とくじょう')
+    expect(a).toMatchObject({ nameEn: 'Premium Grade', calcTag: 'premium-grade' })
+    expect(abilities.some(x => x.name === 'みずがため')).toBe(true)
+  })
+
+  it('Reg.M-D new moves should be available', () => {
+    const magmaStorm = moves.find(m => m.name === 'マグマストーム')
+    expect(magmaStorm).toMatchObject({
+      nameEn: 'Magma Storm',
+      type: 'ほのお',
+      category: '特殊',
+      power: 100,
+      accuracy: 75,
+      pp: 8,
+    })
+    expect(magmaStorm?.flags.contact).toBe(false)
+
+    const orderUp = moves.find(m => m.name === 'いっちょうあがり')
+    expect(orderUp).toMatchObject({
+      nameEn: 'Order Up',
+      type: 'ドラゴン',
+      category: '物理',
+      power: 80,
+      accuracy: 100,
+      pp: 12,
+    })
+    expect(orderUp?.flags.contact).toBe(false)
+  })
+
+  it('Reg.M-D balance changes (2026-12-02 update) should stay pinned', () => {
+    const acc = (name: string) => moves.find(m => m.name === name)?.accuracy
+    expect(acc('いわなだれ')).toBe(95)
+    expect(acc('いやなおと')).toBe(100)
+    expect(acc('はがねのつばさ')).toBe(100)
+    expect(acc('きんぞくおん')).toBe(100)
+    expect(acc('こおりのいぶき')).toBe(100)
+  })
+})

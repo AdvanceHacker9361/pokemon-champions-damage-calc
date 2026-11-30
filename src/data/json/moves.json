@@ -948,7 +948,7 @@
     "type": "ノーマル",
     "category": "変化",
     "power": null,
-    "accuracy": 85,
+    "accuracy": 100,
     "pp": 20,
     "priority": 0,
     "flags": {
@@ -1012,7 +1012,7 @@
     "type": "いわ",
     "category": "物理",
     "power": 75,
-    "accuracy": 90,
+    "accuracy": 95,
     "pp": 16,
     "priority": 0,
     "flags": {
@@ -2641,7 +2641,7 @@
     "type": "はがね",
     "category": "変化",
     "power": null,
-    "accuracy": 85,
+    "accuracy": 100,
     "pp": 20,
     "priority": 0,
     "flags": {
@@ -3204,7 +3204,7 @@
     "type": "こおり",
     "category": "特殊",
     "power": 60,
-    "accuracy": 90,
+    "accuracy": 100,
     "pp": 12,
     "priority": 0,
     "flags": {
@@ -3217,7 +3217,8 @@
       "slice": false
     },
     "special": null,
-    "multiHit": null
+    "multiHit": null,
+    "alwaysCrit": true
   },
   {
     "name": "こおりのキバ",
@@ -4718,7 +4719,8 @@
     "multiHit": {
       "type": "fixed",
       "count": 3
-    }
+    },
+    "alwaysCrit": true
   },
   {
     "name": "スキルスワップ",
@@ -8323,7 +8325,7 @@
     "type": "はがね",
     "category": "物理",
     "power": 70,
-    "accuracy": 90,
+    "accuracy": 100,
     "pp": 20,
     "priority": 0,
     "flags": {
@@ -12735,5 +12737,47 @@
     },
     "special": null,
     "hasSecondaryEffect": true
+  },
+  {
+    "name": "マグマストーム",
+    "nameEn": "Magma Storm",
+    "type": "ほのお",
+    "category": "特殊",
+    "power": 100,
+    "accuracy": 75,
+    "pp": 8,
+    "priority": 0,
+    "flags": {
+      "contact": false,
+      "sound": false,
+      "bullet": false,
+      "pulse": false,
+      "punch": false,
+      "bite": false,
+      "slice": false
+    },
+    "special": null,
+    "multiHit": null
+  },
+  {
+    "name": "いっちょうあがり",
+    "nameEn": "Order Up",
+    "type": "ドラゴン",
+    "category": "物理",
+    "power": 80,
+    "accuracy": 100,
+    "pp": 12,
+    "priority": 0,
+    "flags": {
+      "contact": false,
+      "sound": false,
+      "bullet": false,
+      "pulse": false,
+      "punch": false,
+      "bite": false,
+      "slice": false
+    },
+    "special": null,
+    "multiHit": null
   }
 ]

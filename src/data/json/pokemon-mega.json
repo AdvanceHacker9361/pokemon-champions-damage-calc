@@ -1740,5 +1740,45 @@
     },
     "ability": "ねつこうかん",
     "weight": 315
+  },
+  {
+    "key": "mega-heatran",
+    "basePokemonId": 485,
+    "name": "メガヒードラン",
+    "nameEn": "Mega Heatran",
+    "types": [
+      "ほのお",
+      "はがね"
+    ],
+    "baseStats": {
+      "hp": 91,
+      "atk": 120,
+      "def": 106,
+      "spa": 175,
+      "spd": 141,
+      "spe": 67
+    },
+    "ability": "みずがため",
+    "weight": 570
+  },
+  {
+    "key": "mega-tatsugiri",
+    "basePokemonId": 978,
+    "name": "メガシャリタツ",
+    "nameEn": "Mega Tatsugiri",
+    "types": [
+      "ドラゴン",
+      "みず"
+    ],
+    "baseStats": {
+      "hp": 68,
+      "atk": 65,
+      "def": 90,
+      "spa": 135,
+      "spd": 125,
+      "spe": 92
+    },
+    "ability": "とくじょう",
+    "weight": 24
   }
 ]
