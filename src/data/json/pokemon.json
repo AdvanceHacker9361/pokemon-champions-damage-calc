@@ -330,6 +330,27 @@
     "megaEvolutionKey": "mega-raichu-x"
   },
   {
+    "id": 10100,
+    "name": "アローラライチュウ",
+    "nameEn": "Raichu-Alola",
+    "types": [
+      "でんき",
+      "エスパー"
+    ],
+    "baseStats": {
+      "hp": 60,
+      "atk": 85,
+      "def": 50,
+      "spa": 95,
+      "spd": 85,
+      "spe": 110
+    },
+    "abilities": [
+      "サーフテール"
+    ],
+    "weight": 21
+  },
+  {
     "id": 27,
     "name": "サンド",
     "nameEn": "Sandshrew",
@@ -809,7 +830,7 @@
     },
     "abilities": [
       "やるき",
-      "いかりのツボ",
+      "いかりのつぼ",
       "まけんき"
     ],
     "weight": 28
@@ -831,7 +852,7 @@
     },
     "abilities": [
       "やるき",
-      "いかりのツボ",
+      "いかりのつぼ",
       "まけんき"
     ],
     "weight": 32
@@ -1243,6 +1264,29 @@
     ],
     "megaEvolutionKey": "mega-slowbro",
     "weight": 78.5
+  },
+  {
+    "id": 10165,
+    "name": "ガラルヤドラン",
+    "nameEn": "Slowbro-Galar",
+    "types": [
+      "どく",
+      "エスパー"
+    ],
+    "baseStats": {
+      "hp": 95,
+      "atk": 100,
+      "def": 95,
+      "spa": 100,
+      "spd": 70,
+      "spe": 30
+    },
+    "abilities": [
+      "クイックドロウ",
+      "マイペース",
+      "さいせいりょく"
+    ],
+    "weight": 70.5
   },
   {
     "id": 81,
@@ -2131,9 +2175,77 @@
     "abilities": [
       "いかく",
       "ちからずく",
-      "いかりのツボ"
+      "いかりのつぼ"
     ],
     "weight": 88.4
+  },
+  {
+    "id": 10250,
+    "name": "パルデアケンタロス(コンバットしゅ)",
+    "nameEn": "Tauros-Paldea-Combat",
+    "types": [
+      "かくとう"
+    ],
+    "baseStats": {
+      "hp": 75,
+      "atk": 110,
+      "def": 105,
+      "spa": 30,
+      "spd": 70,
+      "spe": 100
+    },
+    "abilities": [
+      "いかく",
+      "いかりのつぼ",
+      "はんすう"
+    ],
+    "weight": 115
+  },
+  {
+    "id": 10251,
+    "name": "パルデアケンタロス(ブレイズしゅ)",
+    "nameEn": "Tauros-Paldea-Blaze",
+    "types": [
+      "かくとう",
+      "ほのお"
+    ],
+    "baseStats": {
+      "hp": 75,
+      "atk": 110,
+      "def": 105,
+      "spa": 30,
+      "spd": 70,
+      "spe": 100
+    },
+    "abilities": [
+      "いかく",
+      "いかりのつぼ",
+      "はんすう"
+    ],
+    "weight": 85
+  },
+  {
+    "id": 10252,
+    "name": "パルデアケンタロス(ウォーターしゅ)",
+    "nameEn": "Tauros-Paldea-Aqua",
+    "types": [
+      "かくとう",
+      "みず"
+    ],
+    "baseStats": {
+      "hp": 75,
+      "atk": 110,
+      "def": 105,
+      "spa": 30,
+      "spd": 70,
+      "spe": 100
+    },
+    "abilities": [
+      "いかく",
+      "いかりのつぼ",
+      "はんすう"
+    ],
+    "weight": 110
   },
   {
     "id": 129,
@@ -5565,8 +5677,7 @@
     "abilities": [
       "マグマのよろい",
       "いかりのつぼ",
-      "ハードロック",
-      "いかりのツボ"
+      "ハードロック"
     ],
     "weight": 220,
     "megaEvolutionKey": "mega-camerupt"
@@ -6006,6 +6117,27 @@
       "てんきや"
     ],
     "weight": 0.8
+  },
+  {
+    "id": 352,
+    "name": "カクレオン",
+    "nameEn": "Kecleon",
+    "types": [
+      "ノーマル"
+    ],
+    "baseStats": {
+      "hp": 60,
+      "atk": 90,
+      "def": 70,
+      "spa": 60,
+      "spd": 120,
+      "spe": 40
+    },
+    "abilities": [
+      "へんしょく",
+      "へんげんじざい"
+    ],
+    "weight": 22
   },
   {
     "id": 353,
@@ -8882,6 +9014,27 @@
     "weight": 28
   },
   {
+    "id": 516,
+    "name": "ヒヤッキー",
+    "nameEn": "Simipour",
+    "types": [
+      "みず"
+    ],
+    "baseStats": {
+      "hp": 75,
+      "atk": 98,
+      "def": 63,
+      "spa": 98,
+      "spd": 63,
+      "spe": 101
+    },
+    "abilities": [
+      "くいしんぼう",
+      "げきりゅう"
+    ],
+    "weight": 29
+  },
+  {
     "id": 522,
     "name": "シママ",
     "nameEn": "Blitzle",
@@ -9284,7 +9437,7 @@
     "abilities": [
       "いかく",
       "じしんかじょう",
-      "いかりのツボ"
+      "いかりのつぼ"
     ],
     "weight": 15.2
   },
@@ -9307,7 +9460,7 @@
     "abilities": [
       "いかく",
       "じしんかじょう",
-      "いかりのツボ"
+      "いかりのつぼ"
     ],
     "weight": 33.4
   },
@@ -9330,7 +9483,7 @@
     "abilities": [
       "いかく",
       "じしんかじょう",
-      "いかりのツボ"
+      "いかりのつぼ"
     ],
     "weight": 96.3
   },
@@ -12022,7 +12175,7 @@
   },
   {
     "id": 711,
-    "name": "パンプジン",
+    "name": "パンプジン(ふつうのサイズ)",
     "nameEn": "Gourgeist",
     "types": [
       "ゴースト",
@@ -12042,6 +12195,75 @@
       "ふみん"
     ],
     "weight": 12.5
+  },
+  {
+    "id": 10030,
+    "name": "パンプジン(ちいさいサイズ)",
+    "nameEn": "Gourgeist-Small",
+    "types": [
+      "ゴースト",
+      "くさ"
+    ],
+    "baseStats": {
+      "hp": 55,
+      "atk": 85,
+      "def": 122,
+      "spa": 58,
+      "spd": 75,
+      "spe": 99
+    },
+    "abilities": [
+      "ものひろい",
+      "おみとおし",
+      "ふみん"
+    ],
+    "weight": 9.5
+  },
+  {
+    "id": 10031,
+    "name": "パンプジン(おおきいサイズ)",
+    "nameEn": "Gourgeist-Large",
+    "types": [
+      "ゴースト",
+      "くさ"
+    ],
+    "baseStats": {
+      "hp": 75,
+      "atk": 95,
+      "def": 122,
+      "spa": 58,
+      "spd": 75,
+      "spe": 69
+    },
+    "abilities": [
+      "ものひろい",
+      "おみとおし",
+      "ふみん"
+    ],
+    "weight": 14
+  },
+  {
+    "id": 10032,
+    "name": "パンプジン(とくだいサイズ)",
+    "nameEn": "Gourgeist-Super",
+    "types": [
+      "ゴースト",
+      "くさ"
+    ],
+    "baseStats": {
+      "hp": 85,
+      "atk": 100,
+      "def": 122,
+      "spa": 58,
+      "spd": 75,
+      "spe": 54
+    },
+    "abilities": [
+      "ものひろい",
+      "おみとおし",
+      "ふみん"
+    ],
+    "weight": 39
   },
   {
     "id": 712,
@@ -12086,6 +12308,29 @@
       "がんじょう"
     ],
     "weight": 505
+  },
+  {
+    "id": 10243,
+    "name": "ヒスイクレベース",
+    "nameEn": "Avalugg-Hisui",
+    "types": [
+      "こおり",
+      "いわ"
+    ],
+    "baseStats": {
+      "hp": 95,
+      "atk": 127,
+      "def": 184,
+      "spa": 34,
+      "spd": 36,
+      "spe": 38
+    },
+    "abilities": [
+      "がんじょうあご",
+      "アイスボディ",
+      "がんじょう"
+    ],
+    "weight": 262.4
   },
   {
     "id": 714,
@@ -12647,7 +12892,7 @@
     "abilities": [
       "かいりきバサミ",
       "てつのこぶし",
-      "いかりのツボ"
+      "いかりのつぼ"
     ],
     "weight": 7
   },
@@ -12670,9 +12915,10 @@
     "abilities": [
       "かいりきバサミ",
       "てつのこぶし",
-      "いかりのツボ"
+      "いかりのつぼ"
     ],
-    "weight": 180
+    "weight": 180,
+    "megaEvolutionKey": "mega-crabominable"
   },
   {
     "id": 741,
@@ -15061,7 +15307,7 @@
       "spe": 97
     },
     "abilities": [
-      "みえないこぶし"
+      "ふかしのこぶし"
     ],
     "weight": 105
   },

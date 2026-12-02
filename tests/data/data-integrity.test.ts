@@ -38,7 +38,7 @@ const VALID_SPECIAL_TAGS = new Set([
   null, 'foul-play', 'body-press', 'photon-geyser', 'psyshock', 'gyro-ball',
   'grass-knot', 'low-kick', 'hex', 'facade', 'stealth-rock',
   'freeze-dry', 'weather-ball', 'stored-power', 'reversal',
-  'heavy-slam', 'grav-apple', 'terrain-pulse',
+  'heavy-slam', 'grav-apple', 'terrain-pulse', 'flying-press', 'shell-side-arm',
 ])
 
 // ────────────────────────────────────────────────
@@ -264,8 +264,8 @@ describe('moves.json integrity', () => {
       'サイコカッター', 'つじぎり', 'クロスポイズン', 'ソーラーブレード', 'ネズミざん',
       'アクアカッター', 'ひけん・ちえなみ', 'せいなるつるぎ', 'シェルブレード',
       'ドゲザン', 'はっぱカッター', 'エアカッター', 'れんぞくぎり', 'むねんのつるぎ',
-      'いあいぎり', 'ドラゴンクロー', 'シャドークロー', 'スケイルショット',
-      'みずしゅりけん', 'タキオンカッター', 'がんせきアックス',
+      'いあいぎり', 'ドラゴンクロー', 'シャドークロー', 'ブレイククロー', 'フェイタルクロー',
+      'タキオンカッター', 'がんせきアックス',
     ]
     const errors: string[] = []
     for (const name of canonSlicingMoves) {
@@ -398,7 +398,7 @@ describe('moves.json integrity', () => {
     expect(pokemon.filter(x => x.nameEn.startsWith('Arcanine')).length).toBe(2)
   })
 
-  it('3ぼんのや should be available as a high-crit contact Fighting move', () => {
+  it('3ぼんのや should be available as a high-crit non-contact Fighting move', () => {
     const move = moves.find(m => m.name === '3ぼんのや')
     expect(move).toBeDefined()
     expect(move).toMatchObject({
@@ -411,10 +411,11 @@ describe('moves.json integrity', () => {
       critChance: 1,
       hasSecondaryEffect: true,
     })
-    expect(move!.flags.contact).toBe(true)
+    // Champions（Showdown champions mod）では非接触
+    expect(move!.flags.contact).toBe(false)
   })
 
-  it('フェイタルクロー should be available as a contact Poison move (not slicing)', () => {
+  it('フェイタルクロー should be available as a contact, slicing Poison move', () => {
     const move = moves.find(m => m.name === 'フェイタルクロー')
     expect(move).toBeDefined()
     expect(move).toMatchObject({
@@ -427,8 +428,8 @@ describe('moves.json integrity', () => {
       hasSecondaryEffect: true,
     })
     expect(move!.flags.contact).toBe(true)
-    // Showdown / Bulbapedia とも切る技ではない（きれあじ対象外）
-    expect(move!.flags.slice).toBe(false)
+    // Champions（Showdown champions mod の flags 上書き）では切る技（きれあじ対象）
+    expect(move!.flags.slice).toBe(true)
   })
 
   it('やまあらし should be available as an always-critical Fighting move', () => {
@@ -509,7 +510,7 @@ describe('moves.json integrity', () => {
       ブレイブバード: 1 / 3,
       ボルテッカー: 1 / 3,
       もろはのずつき: 1 / 2,
-      ワイルドボルト: 1 / 3,
+      ワイルドボルト: 1 / 4,
     }
 
     for (const [name, rate] of Object.entries(expected)) {
@@ -579,8 +580,8 @@ describe('abilities.json integrity', () => {
 
   it('Mega Solar ability should be available for calculation', () => {
     expect(abilities.find(a => a.name === 'メガソーラー')).toMatchObject({
-      nameEn: 'Mega Solar',
-      calcTag: 'mega-solar',
+      nameEn: 'Mega Sol',
+      calcTag: 'mega-sol',
     })
   })
 
@@ -731,7 +732,7 @@ describe('Reg.M-C data', () => {
       category: '物理',
       power: 120,
       accuracy: 100,
-      pp: 16,
+      pp: 12,
     })
     // 非接触・追加効果なし（自分の混乱は Sheer Force 対象外）
     expect(m!.flags.contact).toBe(false)
@@ -894,9 +895,9 @@ describe('Reg.M-D data', () => {
     expect(byId.get(978)?.megaEvolutionKey).toBe('mega-tatsugiri')
   })
 
-  it('とくじょう（Premium Grade）が収録されている', () => {
+  it('とくじょう（Special Order）が収録されている', () => {
     const a = abilities.find(x => x.name === 'とくじょう')
-    expect(a).toMatchObject({ nameEn: 'Premium Grade', calcTag: 'premium-grade' })
+    expect(a).toMatchObject({ nameEn: 'Special Order', calcTag: 'special-order' })
     expect(abilities.some(x => x.name === 'みずがため')).toBe(true)
   })
 
@@ -931,5 +932,169 @@ describe('Reg.M-D data', () => {
     expect(acc('はがねのつばさ')).toBe(100)
     expect(acc('きんぞくおん')).toBe(100)
     expect(acc('こおりのいぶき')).toBe(100)
+  })
+  // ── Showdown champions mod との整合（2026-12-02 データ整合作業） ──
+  it('新規ポケモン（地方フォルム・サイズ違い等）が Showdown 準拠で収録されている', () => {
+    const byName = new Map(pokemon.map(p => [p.name, p]))
+    const table: Array<[string, number, string, string[], number[], string[], number]> = [
+      ['アローラライチュウ', 10100, 'Raichu-Alola', ['でんき', 'エスパー'], [60, 85, 50, 95, 85, 110], ['サーフテール'], 21],
+      ['ガラルヤドラン', 10165, 'Slowbro-Galar', ['どく', 'エスパー'], [95, 100, 95, 100, 70, 30], ['クイックドロウ', 'マイペース', 'さいせいりょく'], 70.5],
+      ['パルデアケンタロス(コンバットしゅ)', 10250, 'Tauros-Paldea-Combat', ['かくとう'], [75, 110, 105, 30, 70, 100], ['いかく', 'いかりのつぼ', 'はんすう'], 115],
+      ['パルデアケンタロス(ブレイズしゅ)', 10251, 'Tauros-Paldea-Blaze', ['かくとう', 'ほのお'], [75, 110, 105, 30, 70, 100], ['いかく', 'いかりのつぼ', 'はんすう'], 85],
+      ['パルデアケンタロス(ウォーターしゅ)', 10252, 'Tauros-Paldea-Aqua', ['かくとう', 'みず'], [75, 110, 105, 30, 70, 100], ['いかく', 'いかりのつぼ', 'はんすう'], 110],
+      ['カクレオン', 352, 'Kecleon', ['ノーマル'], [60, 90, 70, 60, 120, 40], ['へんしょく', 'へんげんじざい'], 22],
+      ['ヒヤッキー', 516, 'Simipour', ['みず'], [75, 98, 63, 98, 63, 101], ['くいしんぼう', 'げきりゅう'], 29],
+      ['パンプジン(ふつうのサイズ)', 711, 'Gourgeist', ['ゴースト', 'くさ'], [65, 90, 122, 58, 75, 84], ['ものひろい', 'おみとおし', 'ふみん'], 12.5],
+      ['パンプジン(ちいさいサイズ)', 10030, 'Gourgeist-Small', ['ゴースト', 'くさ'], [55, 85, 122, 58, 75, 99], ['ものひろい', 'おみとおし', 'ふみん'], 9.5],
+      ['パンプジン(おおきいサイズ)', 10031, 'Gourgeist-Large', ['ゴースト', 'くさ'], [75, 95, 122, 58, 75, 69], ['ものひろい', 'おみとおし', 'ふみん'], 14],
+      ['パンプジン(とくだいサイズ)', 10032, 'Gourgeist-Super', ['ゴースト', 'くさ'], [85, 100, 122, 58, 75, 54], ['ものひろい', 'おみとおし', 'ふみん'], 39],
+      ['ヒスイクレベース', 10243, 'Avalugg-Hisui', ['こおり', 'いわ'], [95, 127, 184, 34, 36, 38], ['がんじょうあご', 'アイスボディ', 'がんじょう'], 262.4],
+    ]
+    for (const [name, id, nameEn, types, s, ab, w] of table) {
+      const p = byName.get(name)
+      expect(p, `${name} should exist`).toBeDefined()
+      expect(p).toMatchObject({
+        id, nameEn, types, abilities: ab, weight: w,
+        baseStats: { hp: s[0], atk: s[1], def: s[2], spa: s[3], spd: s[4], spe: s[5] },
+      })
+    }
+    // 旧名「パンプジン」（サイズ表記なし）は残っていない
+    expect(pokemon.some(p => p.name === 'パンプジン')).toBe(false)
+  })
+
+  it('メガケケンカニが収録され、ケケンカニから参照される', () => {
+    expect(mega.find(m => m.key === 'mega-crabominable')).toMatchObject({
+      basePokemonId: 740,
+      name: 'メガケケンカニ',
+      nameEn: 'Mega Crabominable',
+      types: ['かくとう', 'こおり'],
+      baseStats: { hp: 97, atk: 157, def: 122, spa: 62, spd: 107, spe: 33 },
+      ability: 'てつのこぶし',
+      weight: 252.8,
+    })
+    expect(pokemon.find(p => p.id === 740)?.megaEvolutionKey).toBe('mega-crabominable')
+  })
+
+  it('かえんだま / どくどくだま / ビビリだまが収録されている', () => {
+    expect(items.find(i => i.name === 'かえんだま')).toMatchObject({ nameEn: 'Flame Orb', calcTag: 'flame-orb' })
+    expect(items.find(i => i.name === 'どくどくだま')).toMatchObject({ nameEn: 'Toxic Orb', calcTag: 'toxic-orb' })
+    expect(items.find(i => i.name === 'ビビリだま')).toMatchObject({ nameEn: 'Adrenaline Orb', calcTag: 'adrenaline-orb' })
+  })
+
+  it('特性: 新規3件・英名修正5件・表記ゆれの解消', () => {
+    const ab = (n: string) => abilities.find(a => a.name === n)
+    expect(ab('クイックドロウ')).toMatchObject({ nameEn: 'Quick Draw', calcTag: 'none' })
+    expect(ab('へんしょく')).toMatchObject({ nameEn: 'Color Change', calcTag: 'none' })
+    expect(ab('サーフテール')).toMatchObject({ nameEn: 'Surge Surfer' })
+    expect(ab('サージサーファー')).toBeUndefined()
+    expect(ab('メガソーラー')).toMatchObject({ nameEn: 'Mega Sol', calcTag: 'mega-sol' })
+    expect(ab('ドラゴンスキン')).toMatchObject({ nameEn: 'Dragonize', calcTag: 'dragonize' })
+    expect(ab('うなぎのぼり')).toMatchObject({ nameEn: 'Eelevate', calcTag: 'eelevate' })
+    expect(ab('ほのおのたてがみ')).toMatchObject({ nameEn: 'Fire Mane', calcTag: 'fire-mane' })
+    expect(ab('とくじょう')).toMatchObject({ nameEn: 'Special Order', calcTag: 'special-order' })
+    expect(ab('どくぼうそう')).toMatchObject({ nameEn: 'Toxic Boost', calcTag: 'toxic-boost' })
+    // 「いかりのツボ」は「いかりのつぼ」へ統一（重複エントリ削除）
+    expect(ab('いかりのつぼ')).toMatchObject({ nameEn: 'Anger Point' })
+    expect(ab('いかりのツボ')).toBeUndefined()
+    // みえないこぶし → ふかしのこぶし（ウーラオス・メガゴルーグ）
+    expect(ab('ふかしのこぶし')).toMatchObject({ nameEn: 'Unseen Fist', calcTag: 'unseen-fist' })
+    expect(ab('みえないこぶし')).toBeUndefined()
+    expect(mega.find(m => m.nameEn === 'Mega Golurk')?.ability).toBe('ふかしのこぶし')
+    expect(pokemon.find(p => p.nameEn === 'Urshifu')?.abilities).toEqual(['ふかしのこぶし'])
+    // どのポケモンにも「いかりのツボ」が残らず、特性リストに重複もない
+    expect(pokemon.some(p => p.abilities.includes('いかりのツボ'))).toBe(false)
+    for (const p of pokemon) expect(new Set(p.abilities).size, `${p.name} abilities duplicated`).toBe(p.abilities.length)
+  })
+
+  it('Showdown champions mod の新規技が収録されている', () => {
+    type Row = [string, string, string, '物理' | '特殊', number, number, number, number]
+    const table: Row[] = [
+      // name, nameEn, type, category, power, accuracy, pp, priority
+      ['どくばりセンボン', 'Barb Barrage', 'どく', '物理', 60, 100, 12, 0],
+      ['りんごさん', 'Apple Acid', 'くさ', '特殊', 90, 100, 12, 0],
+      ['オーラぐるま', 'Aura Wheel', 'でんき', '物理', 110, 100, 12, 0],
+      ['くちばしキャノン', 'Beak Blast', 'ひこう', '物理', 120, 100, 8, -3],
+      ['にぎりつぶす', 'Crush Grip', 'ノーマル', '物理', 120, 100, 8, 0],
+      ['ドラゴンエナジー', 'Dragon Energy', 'ドラゴン', '特殊', 150, 100, 8, 0],
+      ['ぶきみなじゅもん', 'Eerie Spell', 'エスパー', '特殊', 80, 100, 8, 0],
+      ['きまぐレーザー', 'Fickle Beam', 'ドラゴン', '特殊', 80, 100, 8, 0],
+      ['フライングプレス', 'Flying Press', 'かくとう', '物理', 100, 95, 12, 0],
+      ['デカハンマー', 'Gigaton Hammer', 'はがね', '物理', 160, 100, 8, 0],
+      ['シャカシャカほう', 'Matcha Gotcha', 'くさ', '特殊', 80, 90, 16, 0],
+      ['ひょうざんおろし', 'Mountain Gale', 'こおり', '物理', 120, 85, 12, 0],
+      ['しおづけ', 'Salt Cure', 'いわ', '物理', 40, 100, 16, 0],
+      ['シェルアームズ', 'Shell Side Arm', 'どく', '特殊', 90, 100, 12, 0],
+      ['トラバサミ', 'Snap Trap', 'はがね', '物理', 35, 100, 16, 0],
+      ['みずあめボム', 'Syrup Bomb', 'くさ', '特殊', 60, 90, 12, 0],
+      ['サンダープリズン', 'Thunder Cage', 'でんき', '特殊', 80, 90, 16, 0],
+      ['ツインビーム', 'Twin Beam', 'エスパー', '特殊', 40, 100, 12, 0],
+    ]
+    for (const [name, nameEn, type, category, power, accuracy, pp, priority] of table) {
+      expect(moves.find(m => m.name === name), name).toMatchObject({ nameEn, type, category, power, accuracy, pp, priority })
+    }
+    const mv = (n: string) => moves.find(m => m.name === n)!
+    expect(mv('どくばりセンボン').powerOptions).toEqual([60, 120])
+    expect(mv('にぎりつぶす').powerOptions).toEqual([30, 60, 90, 120])
+    expect(mv('にぎりつぶす').special).toBeNull()
+    expect(mv('ドラゴンエナジー').powerOptions).toEqual([37, 75, 112, 150])
+    expect(mv('きまぐレーザー').powerOptions).toEqual([80, 160])
+    expect(mv('フライングプレス').special).toBe('flying-press')
+    expect(mv('シェルアームズ').special).toBe('shell-side-arm')
+    expect(mv('シャカシャカほう').drain).toBe(0.5)
+    expect(mv('ツインビーム').multiHit).toEqual({ type: 'fixed', count: 2 })
+    expect(mv('くちばしキャノン').flags.bullet).toBe(true)
+    expect(mv('みずあめボム').flags.bullet).toBe(true)
+    expect(mv('ぶきみなじゅもん').flags.sound).toBe(true)
+    for (const n of ['フライングプレス', 'にぎりつぶす', 'トラバサミ']) expect(mv(n).flags.contact, n).toBe(true)
+    for (const n of ['どくばりセンボン', 'りんごさん', 'オーラぐるま', 'ぶきみなじゅもん', 'シャカシャカほう', 'ひょうざんおろし', 'しおづけ', 'シェルアームズ', 'みずあめボム']) {
+      expect(mv(n).hasSecondaryEffect, n).toBe(true)
+    }
+  })
+
+  it('既存技の Showdown champions mod 準拠の修正が固定されている', () => {
+    const mv = (n: string) => moves.find(m => m.name === n)!
+    // nameEn
+    expect(mv('おはかまいり').nameEn).toBe('Last Respects')
+    expect(mv('うらみつらみ').nameEn).toBe('Bitter Malice')
+    expect(mv('ドラゴンアロー').nameEn).toBe('Dragon Darts')
+    expect(mv('フレアソング').nameEn).toBe('Torch Song')
+    // priority / accuracy / power / type
+    expect(mv('ゆきなだれ').priority).toBe(-4)
+    expect(mv('クラブハンマー').accuracy).toBe(95)
+    const powers: Record<string, number> = {
+      ほのおのムチ: 90, であいがしら: 100, Gのちから: 90, ラスターパージ: 95,
+      ミストボール: 95, バリアーラッシュ: 90, かげぬい: 90, トロピカルキック: 85,
+    }
+    for (const [n, p] of Object.entries(powers)) expect(mv(n).power, n).toBe(p)
+    expect(mv('せいちょう').type).toBe('くさ')
+    expect(mv('ねむる').type).toBe('エスパー')
+    // critChance
+    for (const n of ['クロスチョップ', 'ゴッドバード', 'きりさく']) expect(mv(n).critChance, n).toBe(1)
+    // 反動
+    expect(mv('ワイルドボルト').recoil).toBeCloseTo(0.25, 8)
+    // 自己ランク変化
+    expect(mv('インファイト').selfStatDrops).toEqual([{ stat: 'def', stages: -1 }, { stat: 'spd', stages: -1 }])
+    expect(mv('ばかぢから').selfStatDrops).toEqual([{ stat: 'atk', stages: -1 }, { stat: 'def', stages: -1 }])
+    expect(mv('アームハンマー').selfStatDrop).toEqual({ stat: 'spe', stages: -1 })
+    // flags
+    expect(mv('むしくい').flags.bite).toBe(false)
+    for (const n of ['ブレイククロー', 'フェイタルクロー']) expect(mv(n).flags.slice, n).toBe(true)
+    expect(mv('ドラゴンエール').flags.sound).toBe(true)
+    for (const n of ['エナジーボール', 'ジャイロボール']) expect(mv(n).flags.bullet, n).toBe(true)
+    for (const n of ['サイコキネシス', 'サイコショック', 'アシストパワー']) expect(mv(n).flags.pulse, n).toBe(false)
+    for (const n of ['トリックフラワー', '3ぼんのや', 'スケイルショット']) expect(mv(n).flags.contact, n).toBe(false)
+    for (const n of ['スケイルショット', 'みずしゅりけん']) expect(mv(n).flags.slice, n).toBe(false)
+    // powerOptions（power は最大/既定値のまま）
+    expect(mv('ふんか').powerOptions).toEqual([37, 75, 112, 150])
+    expect(mv('しおふき').powerOptions).toEqual([37, 75, 112, 150])
+    expect(mv('ふんか').power).toBe(150)
+    expect(mv('ライジングボルト').powerOptions).toEqual([70, 140])
+    expect(mv('りんしょう').powerOptions).toEqual([60, 120])
+    // PP（Champions 4 段階: Showdown 5→8 / 10→12 / 15→16 / 20 以上→20）
+    expect(mv('おはかまいり').pp).toBe(12)
+    expect(mv('ドラゴンアロー').pp).toBe(12)
+    expect(mv('じしん').pp).toBe(12)
+    expect(mv('きあいパンチ').pp).toBe(20)
+    expect(mv('まもる').pp).toBe(8)
   })
 })

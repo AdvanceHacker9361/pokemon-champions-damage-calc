@@ -31,8 +31,8 @@
   },
   {
     "name": "メガソーラー",
-    "nameEn": "Mega Solar",
-    "calcTag": "mega-solar"
+    "nameEn": "Mega Sol",
+    "calcTag": "mega-sol"
   },
   {
     "name": "デルタストリーム",
@@ -221,8 +221,8 @@
   },
   {
     "name": "うなぎのぼり",
-    "nameEn": "Unagi Nobori",
-    "calcTag": "unagi-nobori"
+    "nameEn": "Eelevate",
+    "calcTag": "eelevate"
   },
   {
     "name": "クリアボディ",
@@ -301,8 +301,8 @@
   },
   {
     "name": "ほのおのたてがみ",
-    "nameEn": "Honoo no Tategami",
-    "calcTag": "honoo-no-tategami"
+    "nameEn": "Fire Mane",
+    "calcTag": "fire-mane"
   },
   {
     "name": "せいでんき",
@@ -912,7 +912,7 @@
   {
     "name": "どくぼうそう",
     "nameEn": "Toxic Boost",
-    "calcTag": "none"
+    "calcTag": "toxic-boost"
   },
   {
     "name": "なまけ",
@@ -975,22 +975,17 @@
     "calcTag": "purifying-salt"
   },
   {
-    "name": "いかりのツボ",
-    "nameEn": "Anger Point",
-    "calcTag": "anger-point"
-  },
-  {
     "name": "てつのとげ",
     "nameEn": "Iron Barbs",
     "calcTag": "iron-barbs"
   },
   {
-    "name": "サージサーファー",
+    "name": "サーフテール",
     "nameEn": "Surge Surfer",
     "calcTag": "surge-surfer"
   },
   {
-    "name": "みえないこぶし",
+    "name": "ふかしのこぶし",
     "nameEn": "Unseen Fist",
     "calcTag": "unseen-fist"
   },
@@ -1221,8 +1216,8 @@
   },
   {
     "name": "ドラゴンスキン",
-    "nameEn": "Dragon Skin",
-    "calcTag": "dragon-skin"
+    "nameEn": "Dragonize",
+    "calcTag": "dragonize"
   },
   {
     "name": "りゅうのあぎと",
@@ -1481,7 +1476,17 @@
   },
   {
     "name": "とくじょう",
-    "nameEn": "Premium Grade",
-    "calcTag": "premium-grade"
+    "nameEn": "Special Order",
+    "calcTag": "special-order"
+  },
+  {
+    "name": "クイックドロウ",
+    "nameEn": "Quick Draw",
+    "calcTag": "none"
+  },
+  {
+    "name": "へんしょく",
+    "nameEn": "Color Change",
+    "calcTag": "none"
   }
 ]

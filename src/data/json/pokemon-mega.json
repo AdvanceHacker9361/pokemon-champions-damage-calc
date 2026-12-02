@@ -1262,7 +1262,7 @@
       "spd": 105,
       "spe": 55
     },
-    "ability": "みえないこぶし",
+    "ability": "ふかしのこぶし",
     "weight": 330
   },
   {
@@ -1780,5 +1780,25 @@
     },
     "ability": "とくじょう",
     "weight": 24
+  },
+  {
+    "key": "mega-crabominable",
+    "basePokemonId": 740,
+    "name": "メガケケンカニ",
+    "nameEn": "Mega Crabominable",
+    "types": [
+      "かくとう",
+      "こおり"
+    ],
+    "baseStats": {
+      "hp": 97,
+      "atk": 157,
+      "def": 122,
+      "spa": 62,
+      "spd": 107,
+      "spe": 33
+    },
+    "ability": "てつのこぶし",
+    "weight": 252.8
   }
 ]

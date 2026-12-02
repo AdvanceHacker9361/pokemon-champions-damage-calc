@@ -19,6 +19,9 @@
   { "name": "のどスプレー", "nameEn": "Throat Spray", "calcTag": "throat-spray" },
   { "name": "ものまねハーブ", "nameEn": "Mirror Herb", "calcTag": "mirror-herb" },
   { "name": "ブーストエナジー", "nameEn": "Booster Energy", "calcTag": "booster-energy" },
+  { "name": "かえんだま", "nameEn": "Flame Orb", "calcTag": "flame-orb" },
+  { "name": "どくどくだま", "nameEn": "Toxic Orb", "calcTag": "toxic-orb" },
+  { "name": "ビビリだま", "nameEn": "Adrenaline Orb", "calcTag": "adrenaline-orb" },
 
   { "name": "きあいのタスキ", "nameEn": "Focus Sash", "calcTag": "focus-sash" },
   { "name": "とつげきチョッキ", "nameEn": "Assault Vest", "calcTag": "assault-vest" },
