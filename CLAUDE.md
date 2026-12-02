@@ -802,6 +802,23 @@ src/
 #### テスト
 - `BattleSequenceCalc.test.ts` に3件追加（1D primitive `calcCombinedKoProbability` との一致 / `extractDefenderDamageDistribution` / `attackerHp` 指定痛み分け）
 
+### 未リリース（V4.0.0 の次）: 補正段階の 4096 連結化と @smogon/calc クロスチェック（2026-12-02）
+
+- **背景**: 威力段階の補正（テクニシャン等）を乱数後の最終ダメージに逐次掛けていたため ±1〜2 ずれる乱数があった。`DamageCalculator.ts` を本編（Showdown / @smogon/calc `gen789`）と同じ段階構造に再構成した。公開 API（`calculateDamage` / `DamageCalcInput` / `DamageResult`）は不変
+- **連結**: `chainModifiers(mods)`（`M = ((M × mod + 2048) >> 12)`、初期値 4096）で段階ごとに連結し、1 回だけ `pokeRound(value × M / 4096)`
+- **威力段階** `collectBasePowerMods(input, basePower, ctx)` → `resolvePower` が `max(1, pokeRound)`:
+  6144 = Gのちから・テクニシャン（**解決後の**基本威力 ≤ 60）・メガランチャー・がんじょうあご・はがねのせいしん・きれあじ・ねつぼうそう / 8192 = どくぼうそう（Champions）・じゅうでん / 5325 = ちからずく・すなのちから・かたいツメ・パンクロック（攻撃側）・フィールド強化 / 4915 = スキン・すてみ・てつのこぶし・タイプ強化アイテム / 2048 = フィールド軽減 / 5448 = フェアリーオーラ / 5120 = かんそうはだ / そうだいしょう `SUPREME_OVERLORD_MODS` / 4505 = ちからのハチマキ・ものしりメガネ / 4506 = パンチグローブ
+- **攻撃段階** `resolveAtk`: はりきり は連結前に直接 `pokeRound(×1.5)`。6144 = サンパワー・こんじょう・ピンチ特性・もらいび・ほのおのたてがみ・りゅうのあぎと・いわはこび・こだわり系 / 8192 = はりこみ・すいほう（攻撃側）・ちからもち/ヨガパワー・でんきだま / 5325 = トランジスタ・パラドックス特性 / 2048 = あついしぼう・すいほう（防御側）・たいねつ（受け手側の onSourceModifyAtk）/ 3072 = わざわい系。ピンチ特性・もらいび は**変換後の技タイプ**で判定
+- **防御段階** `resolveDef`: すなあらしの岩 D・ゆきの氷 B は連結前に直接 `pokeRound(×1.5)`。6144 = ふしぎなうろこ・くさのけがわ・しんかのきせき・とつげきチョッキ / 8192 = ファーコート / 3072 = わざわい系 / 5325 = パラドックス特性
+- **乱数前後**: 基礎ダメージ → 天候 → 急所 → 乱数 → タイプ一致 → 相性（`applyTypeEffectiveness`）→ やけど（変更なし）
+- **最終補正** `collectFinalMods` を 1 回だけ連結: 2048 = 壁・マルチスケイル/ファントムガード・もふもふ/はどうのぼうご（接触）・パンクロック（防御側）・こおりのりんぷん・半減実 / 8192 = いろめがね・もふもふ（ほのお）/ 3072 = フィルター・ハードロック / 4915 = たつじんのおび / 5324 = いのちのたま / メトロノーム（持ち物）`METRONOME_ITEM_MODS`。その後に きょけんとつげき ×2 → まもる貫通 ×0.25 → 最低 1
+- **フィールド補正は威力段階へ移動**（旧 `applyFieldModifier` は廃止。V3.1.5 で「乱数前の damage_base に適用」とした記述は過去のもの）。Showdown と @smogon/calc の両方が `onBasePower` 5325/4096 で一致するため。`pkdxCrossCheck.test.ts` のエレキフィールドの期待値は 51..60 → 50..59 に更新（威力 `pokeRound(50×5325/4096)=65`、基礎 `⌊⌊22×65×200/100⌋/50⌋+2=59`）。pkdx とは既知の差分
+- **かたやぶり系**（`isMoldBreaker`）の貫通対象を Showdown の breakable に合わせて拡大: マルチスケイル・フィルター・ハードロック・もふもふ・あついしぼう・たいねつ・すいほう・かんそうはだ・ふしぎなうろこ（ファントムガード は貫通されない）。ふゆう の受け手はフィールド軽減でも接地扱い
+- **修正されたバグ**: もふもふ の接触半減を「防御 ×0.5」で実装しておりダメージが 2 倍になっていた／テクニシャンを素の `move.power` で判定していた／メトロノーム（持ち物）を威力に掛けていた
+- **クロスチェック** `tests/domain/smogonCrossCheck.test.ts`: `@smogon/calc`（devDependency。本番バンドルには入らない）と 181 特徴 × 最大 3 配分 = 542 ケースで 16 ロール完全一致。SP → 努力値は「SP 0 → 0、SP ≥ 1 → 8·SP − 4（Lv50・個体値 31）」で実数値一致を先に確認。技データ（分類・タイプ・フラグ・追加効果・反動）が食い違う技はハーネスが失敗させる。**新しい補正を足すときはこのテストの表に 1 行追加する**
+  - 比較対象外（ファイル末尾にコメント）: どくぼうそう ×2・まもる貫通（Champions 固有）、きょけんとつげき、パラドックス特性の防御側（@smogon/calc 5324 / Showdown 5325。エンジンは 5325）、フィールド無しの だいちのはどう＋スキン、とびひざげり＋すてみ・ドラゴンクロー＋きれあじ（技データの差）
+- **残る差分**: きょけんとつげき ×2 は Showdown では最終補正の連結内（いのちのたま 等と同時だと 1 ずれうる）／ジャイロボールの威力式／同一段階に 3 つ以上の補正があるときの連結順は @smogon/calc 順（Showdown の優先度順と理論上 ±1）／連続技・おやこあい等は `calculateDamage` 経由で追従するが @smogon/calc との直接比較は単発技のみ
+
 ### V4.0.0: レギュレーション M-D 対応（2026-12-02）
 
 #### Showdown `champions` mod との全件突合（12/2 実施）
@@ -824,7 +841,6 @@ src/
 - テスト: `tests/domain/RegMDEngine.test.ts`（34 件）、`tests/application/ShellSideArm.test.ts`（10 件）、`tests/application/RegMDIntegration.test.ts`（収録データとエンジンの配線 4 件）、`data-integrity.test.ts` の `Reg.M-D data`
 
 #### 既知の差分・未対応（V4.0.0 時点）
-- **威力段階の補正を乱数後に掛けている**: テクニシャン・かたいツメ・ちからずく・スキン ×1.2・ちからのハチマキ・ものしりメガネ・タイプ強化アイテム等は Showdown では `onBasePower` の chainModify（威力段階）だが、`applyOtherModifiers` で最終ダメージに逐次掛けているため ±1 ずれる乱数がある（コードに TODO。威力段階へ移す際は `@smogon/calc` 等とのクロスチェックを推奨）
 - ダブルバトルの範囲技補正 ×0.75 は未対応（シングル前提）
 - シェルアームズの被ダメ（`incoming`）側は ゴツゴツメット の接触判定が技データのまま（非接触扱い）
 - オーラぐるま のタイプ変化（モルペコ はらぺこもよう → あく）は未対応。ビビリだま・クイックドロウ・へんしょく・とびだすハバネロ は名前のみ
@@ -853,7 +869,7 @@ src/
 - `scripts/check-regulation-roster.mjs <名簿> [--showdown <dir>]`: 名簿（1 行 1 件、`mega:` / `item:` / `move:` 接頭辞、`#` コメント）から未収録・Showdown との差分・習得技の収録漏れを出力。未収録があれば終了コード 1。Showdown の `pokedex.ts` / `moves.ts` / `learnsets.ts` は `raw.githubusercontent.com/smogon/pokemon-showdown/master/data/` から取得
 - テスト: `tests/domain/FlashFireCarry.test.ts`、`tests/application/WaterCompaction.test.ts`、`tests/presentation/flashFireCarry.test.tsx`、`data-integrity.test.ts` の `Reg.M-D data`
 - 新レギュレーション時の手順: ① Showdown の `data/mods/champions/` と `config/formats.ts` を取得 → ② formats-data の使用可能種・技・持ち物をリポジトリと突合（`scripts/check-regulation-roster.mjs` も利用可）→ ③ 未収録分を追加し `Reg.M-D data` 相当のテストにピン留め → ④ バージョン採番・CHANGELOG 確定 → ⑤ main マージ
-- 既知の未対応: もらいび補正は `move.type` で判定しており、はれ時のウェザーボールには乗らない（従来からの挙動）。とくじょうの特攻 +1 は自動適用しない
+- 既知の未対応: とくじょうの特攻 +1 は自動適用しない（もらいび が はれ時の ウェザーボール に乗らない問題は補正段階の再構成で解消）
 
 ### V3.21.6: ルガルガンの3フォルム（2026-11-15）
 
@@ -1423,6 +1439,7 @@ type ProgressionEvent =
 | `src/domain/calculators/SubstituteBypass.ts` | みがわり貫通（すりぬけ・すじがねいり・音技）と壁無視（すりぬけ）の判定。結果行バッジとエンジンの壁補正で共有（V4.0.0） |
 | `src/presentation/components/results/SubstituteGhostRow.tsx` / `substituteGhostText.ts` | みがわりの作成・被弾・破壊・貫通を示す読み取り専用ゴースト行と文言ヘルパー（V4.0.0） |
 | `scripts/check-regulation-roster.mjs` | 新レギュレーションの名簿と Showdown データから未収録ポケモン/メガ/持ち物/技と習得技の収録漏れを洗い出す（V4.0.0） |
+| `tests/domain/smogonCrossCheck.test.ts` | `@smogon/calc`（Gen 9）との 16 ロール突合（542 ケース）。補正の段階・連結・丸めの回帰防止 |
 | `tests/domain/pkdxCrossCheck.test.ts` | pkdx v0.4.12 の damage engine との挙動一致テスト |
 
 ---
