@@ -802,7 +802,7 @@ src/
 #### テスト
 - `BattleSequenceCalc.test.ts` に3件追加（1D primitive `calcCombinedKoProbability` との一致 / `extractDefenderDamageDistribution` / `attackerHp` 指定痛み分け）
 
-### 未リリース（V4.0.0 の次）: 補正段階の 4096 連結化と @smogon/calc クロスチェック（2026-12-02）
+### V4.0.0 追補: 補正段階の 4096 連結化と @smogon/calc クロスチェック（2026-12-02、バージョン据え置きで同日デプロイ）
 
 - **背景**: 威力段階の補正（テクニシャン等）を乱数後の最終ダメージに逐次掛けていたため ±1〜2 ずれる乱数があった。`DamageCalculator.ts` を本編（Showdown / @smogon/calc `gen789`）と同じ段階構造に再構成した。公開 API（`calculateDamage` / `DamageCalcInput` / `DamageResult`）は不変
 - **連結**: `chainModifiers(mods)`（`M = ((M × mod + 2048) >> 12)`、初期値 4096）で段階ごとに連結し、1 回だけ `pokeRound(value × M / 4096)`
