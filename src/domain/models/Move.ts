@@ -28,6 +28,8 @@ export type SpecialMoveTag =
   | 'heavy-slam'    // ヘビーボンバー: 攻撃側/防御側の体重比で威力変化
   | 'grav-apple'    // Gのちから: じゅうりょく中は威力1.5倍
   | 'terrain-pulse' // だいちのはどう: フィールド中（接地時）はタイプがフィールド依存で威力2倍
+  | 'flying-press'  // フライングプレス: かくとう技だが相性は かくとう×ひこう の積
+  | 'shell-side-arm' // シェルアームズ: 物理で計算した方がダメージが大きければ物理（接触）技になる
 
 export interface MoveFlags {
   contact: boolean

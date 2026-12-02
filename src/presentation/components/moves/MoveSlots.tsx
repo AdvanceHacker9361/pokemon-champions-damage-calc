@@ -190,7 +190,6 @@ export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxH
                 terrain,
                 attackerGrounded: actingGrounded,
                 attackerAbility: acting.ability,
-                defenderAbility: target.ability,
               })
             : null
 
@@ -216,7 +215,6 @@ export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxH
                 terrain,
                 attackerGrounded: actingGrounded,
                 attackerAbility: acting.ability,
-                defenderAbility: target.ability,
               })
               powerTitle =
                 describeTerrainPulse(moveRecord, displayPower, terrain, actingGrounded) ??

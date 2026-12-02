@@ -29,7 +29,6 @@ export interface BasePowerContext {
   /** 使用者が接地しているか（省略時は接地扱い） */
   attackerGrounded?: boolean
   attackerAbility?: string
-  defenderAbility?: string
 }
 
 /**
@@ -63,7 +62,6 @@ export function resolveBasePower(ctx: BasePowerContext): number {
   if (move.special === 'weather-ball' && resolveEffectiveWeather({
     weather: ctx.weather,
     attackerAbility: ctx.attackerAbility,
-    defenderAbility: ctx.defenderAbility,
   }) !== null) {
     return 100
   }

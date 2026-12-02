@@ -41,6 +41,8 @@ interface DamageResultRowProps {
   /** くだけるよろい + 変動連続技用: B-2,-3,-4 の追加素ダメ（3〜5発目用）*/
   weakArmorVariableRawResults?: DamageResult[]
   weakArmorVariableRawCritResults?: DamageResult[]
+  /** シェルアームズが物理（接触）技として計算された */
+  shellSideArmPhysical?: boolean
 }
 
 function koLabel(koResult: KoResult): string {
@@ -121,7 +123,6 @@ export function DamageResultRow(props: DamageResultRowProps) {
           isGravity,
         }),
         attackerAbility,
-        defenderAbility,
       })
     : null
   const multiHit: MultiHitData | null | undefined = moveRecord?.multiHit
@@ -282,7 +283,8 @@ export function DamageResultRow(props: DamageResultRowProps) {
       // みがわり貫通（結果行のバッジと同じ resolveSubstituteBypass で解決）
       attackerAbility,
     })
-    addEntry(payload)
+    // シェルアームズの物理化は接触技になる（ゴツゴツメット等の接触判定に使う）
+    addEntry(props.shellSideArmPhysical ? { ...payload, contact: true } : payload)
     setAdded(true)
     setTimeout(() => setAdded(false), 1200)
   }
@@ -322,6 +324,14 @@ export function DamageResultRow(props: DamageResultRowProps) {
               title={substituteBypass.detail}
             >
               みがわり貫通
+            </span>
+          )}
+          {props.shellSideArmPhysical && (
+            <span
+              className="text-[10px] px-1 py-0 rounded bg-surface-3 text-fg-muted font-medium"
+              title="物理で計算した方がダメージが大きいため、物理（接触）技として計算しています"
+            >
+              物理化
             </span>
           )}
           {isParentalBond && (

@@ -1,13 +1,17 @@
-import { executeDamageCalculation } from '@/application/usecases/CalculateDamageUseCase'
+import { executeDamageCalculation, prepareMoveForCalculation } from '@/application/usecases/CalculateDamageUseCase'
 import type { PokemonBattleState, CalculateDamageInput } from '@/application/usecases/CalculateDamageUseCase'
 import { MoveRepository } from '@/data/repositories/MoveRepository'
 import { calculateHP } from '@/domain/calculators/StatCalculator'
 import { resolveReversalPower } from '@/domain/calculators/SpecialMoveCalc'
 import { calcKoProbability } from '@/domain/calculators/KoProbabilityCalc'
 import { calcRollPercent, type DamageResult } from '@/domain/models/DamageResult'
-import { wouldHalfBerryActivate, isProteanLike } from '@/domain/calculators/DamageCalculator'
+import {
+  wouldHalfBerryActivate,
+  isProteanLike,
+  resolveMoveTypeEffectiveness,
+} from '@/domain/calculators/DamageCalculator'
 import { resolveAttackerGrounded, resolveWeatherAwareMoveType } from '@/domain/calculators/MoveResolution'
-import { getTypeEffectiveness } from '@/domain/constants/typeChart'
+import { isShellSideArmPhysical } from '@/domain/calculators/ShellSideArm'
 import type { BattleField } from '@/domain/models/BattleField'
 
 type MoveSlots = readonly [string | null, string | null, string | null, string | null]
@@ -31,6 +35,8 @@ export interface CalculatedMoveResult {
   weakArmorCritPerHitResults?: DamageResult[]
   weakArmorVariableRawResults?: DamageResult[]
   weakArmorVariableRawCritResults?: DamageResult[]
+  /** シェルアームズが物理（接触）技として計算されたか */
+  shellSideArmPhysical?: boolean
 }
 
 export interface CalculateMoveResultsInput {
@@ -90,6 +96,10 @@ export function calculateMoveResults({
         const resolvedPower = powerOverride ?? resolveReversalPower(maxHP, maxHP)
         move = { ...move, power: resolvedPower }
       }
+
+      // シェルアームズ: 技使用時に1回だけ物理/特殊を判定する（以降の多段・くだけるよろい判定も解決後の分類で行う）
+      move = prepareMoveForCalculation(move, attacker, defender)
+      const shellSideArmPhysical = isShellSideArmPhysical(move) ? true : undefined
 
       try {
         const calcInput: CalculateDamageInput = {
@@ -153,9 +163,8 @@ export function calculateMoveResults({
             isGravity: field.isGravity,
           }),
           attackerAbility: attacker.abilityName,
-          defenderAbility: defender.abilityName,
         })
-        const typeEffForBerry = getTypeEffectiveness(effectiveMoveType, defenderEffTypes)
+        const typeEffForBerry = resolveMoveTypeEffectiveness(effectiveMoveType, move.special, defenderEffTypes)
         const halfBerryActive = wouldHalfBerryActivate(defender.itemName, effectiveMoveType, typeEffForBerry)
 
         const defenderWeakArmor =
@@ -223,7 +232,10 @@ export function calculateMoveResults({
 
           const { totalResult: result, hitResults: perHitResults } = calcEscalating(alwaysCrit)
           const { totalResult: critResult, hitResults: critPerHitResults } = calcEscalating(true)
-          return { slotIndex: slotIdx, moveName, result, critResult, perHitResults, critPerHitResults }
+          return {
+            slotIndex: slotIdx, moveName, result, critResult, perHitResults, critPerHitResults,
+            shellSideArmPhysical,
+          }
         }
 
         const result = executeDamageCalculation({ ...calcInput, isCritical: alwaysCrit })
@@ -264,6 +276,7 @@ export function calculateMoveResults({
             slotIndex: slotIdx, moveName, result, critResult, rawResult, rawCritResult,
             weakArmorPerHitResults, weakArmorCritPerHitResults,
             weakArmorVariableRawResults, weakArmorVariableRawCritResults,
+            shellSideArmPhysical,
           }
         }
 
@@ -271,6 +284,7 @@ export function calculateMoveResults({
           slotIndex: slotIdx, moveName, result, critResult,
           weakArmorPerHitResults, weakArmorCritPerHitResults,
           weakArmorVariableRawResults, weakArmorVariableRawCritResults,
+          shellSideArmPhysical,
         }
       } catch {
         return null

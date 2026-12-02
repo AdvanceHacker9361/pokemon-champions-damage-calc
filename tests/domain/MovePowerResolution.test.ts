@@ -220,7 +220,6 @@ describe('calculateDamage(...).basePower は共有リゾルバと一致する', 
       attackerRankModifiers: baseInput.attackerRankModifiers,
       weather: baseInput.field.weather,
       attackerAbility: baseInput.attackerAbility,
-      defenderAbility: baseInput.defenderAbility,
     })
   }
 

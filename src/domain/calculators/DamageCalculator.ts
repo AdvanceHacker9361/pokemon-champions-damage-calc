@@ -12,6 +12,7 @@ import {
   isTerrainPulseActive,
   resolveAttackerGrounded,
   resolveEffectiveWeather,
+  resolveSkinType,
   resolveWeatherAwareMoveType,
 } from '@/domain/calculators/MoveResolution'
 import { calcRollPercent } from '@/domain/models/DamageResult'
@@ -155,6 +156,71 @@ function pokeRound(n: number): number {
 }
 
 /**
+ * 4096 分率の補正値（例: いのちのたま 5324/4096）を Showdown `battle.modify` と同じ丸めで掛ける。
+ * `tr((tr(value * modifier) + 2048 - 1) / 4096)`（＝五捨五超入）
+ */
+function applyModifier4096(value: number, modifier: number): number {
+  return Math.floor((Math.floor(value * modifier) + 2047) / 4096)
+}
+
+/**
+ * タイプ相性倍率（0 / 0.25 / 0.5 / 1 / 2 / 4 …）を Showdown `modifyDamage` と同じ手順で掛ける。
+ * 効果抜群は 1 段ごとに正確に ×2、いまひとつは 1 段ごとに `tr(damage / 2)`（切り捨て）。
+ * 例: 0.25倍 = floor(floor(d/2)/2)。無効（0）は呼び出し側で 0 ダメージとして扱うためそのまま返す。
+ */
+function applyTypeEffectiveness(damage: number, typeEff: number): number {
+  if (typeEff <= 0 || typeEff === 1) return damage
+  const steps = Math.round(Math.log2(typeEff))
+  let d = damage
+  for (let i = 0; i < steps; i++) d *= 2
+  for (let i = 0; i > steps; i--) d = Math.floor(d / 2)
+  return d
+}
+
+/**
+ * 技の（実効）タイプ相性倍率を解決する。
+ * - フリーズドライ: みずタイプへは常に 2倍（他タイプは こおり として判定）
+ * - フライングプレス: かくとう と ひこう の相性の積（Showdown `flyingpress.onEffectiveness`）。
+ *   技タイプ自体は かくとう のままなので、タイプ一致・特性・持ち物は かくとう として扱う。
+ *   ゴーストへは かくとう 側で無効（きもったまは呼び出し側でゴーストを除外済み）。
+ *
+ * 半減実・フィルター・たつじんのおび等の「効果抜群」判定もこの値を使う。
+ */
+export function resolveMoveTypeEffectiveness(
+  moveType: TypeName,
+  moveSpecial: MoveData['special'] | undefined,
+  defenderTypes: TypeName[],
+): number {
+  if (moveSpecial === 'freeze-dry' && defenderTypes.includes('みず')) {
+    let eff = 1
+    for (const defType of defenderTypes) {
+      eff *= defType === 'みず' ? 2 : getTypeEffectiveness('こおり', [defType])
+    }
+    return eff
+  }
+  const base: number = getTypeEffectiveness(moveType, defenderTypes)
+  if (moveSpecial === 'flying-press' && moveType === 'かくとう') {
+    return base * getTypeEffectiveness('ひこう', defenderTypes)
+  }
+  return base
+}
+
+/** まもるを貫通する（接触技 ×0.25 で当たる）特性。Champions 仕様 */
+const PROTECT_PIERCING_ABILITIES = new Set(['かんつうドリル', 'ふかしのこぶし'])
+
+/**
+ * かんつうドリル / ふかしのこぶし の まもる貫通が発動しているか
+ * （手動トグル `attackerAbilityActivated` ∧ 接触技）
+ */
+export function isProtectPiercingActive(
+  attackerAbility: string,
+  activated: boolean | undefined,
+  move: Pick<MoveData, 'flags'>,
+): boolean {
+  return activated === true && PROTECT_PIERCING_ABILITIES.has(attackerAbility) && move.flags.contact
+}
+
+/**
  * 攻撃側（技の使用者）が接地しているか。
  * だいちのはどうのフィールド判定に使う（じゅうりょく中は全員接地）。
  */
@@ -237,17 +303,35 @@ export function resolveInputBasePower(input: DamageCalcInput): number {
     terrain: input.field.terrain,
     attackerGrounded: resolveInputAttackerGrounded(input),
     attackerAbility: input.attackerAbility,
-    defenderAbility: input.defenderAbility,
   })
 }
 
-/** 基本威力に じゅうでん / メトロノーム / Gのちから の倍率を掛けた最終威力 */
+/**
+ * 基本威力に じゅうでん / どくぼうそう / ねつぼうそう / メトロノーム / Gのちから の倍率を掛けた最終威力
+ */
 function resolvePower(input: DamageCalcInput, basePower: number): number {
   let power = basePower
 
+  // 威力段階の倍率（Showdown の onBasePower: chainModify で連結してから 1 回だけ丸める）
+  let bpMod = 1
   // じゅうでん: 次の電気技の威力2倍（エレキスキン変換後の判定も含む）
   if (input.attackerChargeActive && resolveMoveType(input) === 'でんき') {
-    power *= 2
+    bpMod *= 2
+  }
+  // どくぼうそう: どく/もうどく状態で物理技の威力2倍
+  // （Champions 仕様。本編は 1.5倍。Showdown champions mod の toxicboost は chainModify(2)）
+  if (input.attackerAbility === 'どくぼうそう' &&
+      (input.attackerStatus === 'どく' || input.attackerStatus === 'もうどく') &&
+      input.move.category === '物理') {
+    bpMod *= 2
+  }
+  // ねつぼうそう: やけど状態で特殊技の威力1.5倍
+  if (input.attackerAbility === 'ねつぼうそう' && input.attackerStatus === 'やけど' &&
+      input.move.category === '特殊') {
+    bpMod *= 1.5
+  }
+  if (bpMod !== 1) {
+    power = pokeRound(power * bpMod)
   }
 
   // メトロノーム: 同じ技の連続成功回数に応じて威力上昇（手動指定）
@@ -300,12 +384,9 @@ function resolveAtk(input: DamageCalcInput): number {
   if (attackerAbility === 'ちからもち' || attackerAbility === 'ヨガパワー') {
     if (move.category === '物理') atkMod *= 2
   }
-  const effectiveWeather = resolveEffectiveWeather({
-    weather: input.field.weather,
-    attackerAbility: input.attackerAbility,
-    defenderAbility: input.defenderAbility,
-  })
-  if (attackerAbility === 'サンパワー' && effectiveWeather === 'はれ') {
+  // 特性の天候判定は実際の場の天候を使う（メガソーラーは持ち主の「技」にだけ晴れを適用する）
+  const fieldWeather = input.field.weather
+  if (attackerAbility === 'サンパワー' && fieldWeather === 'はれ') {
     if (move.category === '特殊') atkMod *= 1.5
   }
   // タイプ別の攻撃実数値強化（自分の A/C を参照する技のみ。Showdown も ModifyAtk/ModifySpA で実装）
@@ -320,7 +401,7 @@ function resolveAtk(input: DamageCalcInput): number {
   // こだいかっせい/クォークチャージ（攻撃側）: 最も高いステータスが参照中の攻撃実数値なら 1.3倍
   if (atkOwner === 'attacker' &&
       isParadoxAbilityActive(attackerAbility, input.attackerAbilityActivated, attackerItem,
-                             effectiveWeather, input.field.terrain) &&
+                             fieldWeather, input.field.terrain) &&
       resolveParadoxBoostStat(input.attackerRawStats ?? attackerStats) === atkStat) {
     atkMod *= 1.3
   }
@@ -416,18 +497,15 @@ function resolveDef(input: DamageCalcInput): number {
   }
 
   // 砂嵐時の岩タイプ特防1.5倍
-  const effectiveWeather = resolveEffectiveWeather({
-    weather: input.field.weather,
-    attackerAbility: input.attackerAbility,
-    defenderAbility: input.defenderAbility,
-  })
-  if (effectiveWeather === 'すなあらし') {
+  // 実際の場の天候で判定する（攻撃側のメガソーラーは防御側の天候補正を変えない）
+  const fieldWeather = input.field.weather
+  if (fieldWeather === 'すなあらし') {
     if (effectiveDefStat === 'spd') {
       if (input.defenderTypes?.includes('いわ')) defMod *= 1.5
     }
   }
   // 雪時の氷タイプ防御1.5倍
-  if (effectiveWeather === 'ゆき') {
+  if (fieldWeather === 'ゆき') {
     if (effectiveDefStat === 'def') {
       if (input.defenderTypes?.includes('こおり')) defMod *= 1.5
     }
@@ -439,7 +517,7 @@ function resolveDef(input: DamageCalcInput): number {
 
   // こだいかっせい/クォークチャージ（防御側）: 最も高いステータスが参照中の防御実数値なら 1.3倍
   if (isParadoxAbilityActive(defenderAbility, input.defenderAbilityActivated, defenderItem,
-                             effectiveWeather, input.field.terrain) &&
+                             fieldWeather, input.field.terrain) &&
       resolveParadoxBoostStat(input.defenderRawStats ?? defenderStats) === effectiveDefStat) {
     defMod *= 1.3
   }
@@ -458,7 +536,6 @@ function resolveMoveType(input: DamageCalcInput): TypeName {
     terrain: input.field.terrain,
     attackerGrounded: resolveInputAttackerGrounded(input),
     attackerAbility: input.attackerAbility,
-    defenderAbility: input.defenderAbility,
   })
 }
 
@@ -543,11 +620,10 @@ export function calculateDamage(input: DamageCalcInput): DamageResult {
   // ===== 補正の逐次適用 =====
   let damage = baseDamage
 
-  // 1. 天候補正
+  // 1. 天候補正（メガソーラーは持ち主自身の技にだけ晴れを適用）
   damage = applyWeatherModifier(damage, moveType, resolveEffectiveWeather({
     weather: input.field.weather,
     attackerAbility: input.attackerAbility,
-    defenderAbility: input.defenderAbility,
   }), defenderAbility)
 
   // 2. フィールド補正（乱数より前に適用: Gen8+ / Showdown 準拠）
@@ -574,6 +650,13 @@ export function calculateDamage(input: DamageCalcInput): DamageResult {
     rolls.push(Math.floor(damage * r / 100))
   }
 
+  // タイプ相性（フリーズドライ・フライングプレスを含む。ロールに依存しないため 1 回だけ解決）
+  const typeEff = resolveMoveTypeEffectiveness(
+    moveType,
+    move.special,
+    move.special === 'freeze-dry' ? effectiveDefenderTypes : groundEffectiveTypes,
+  )
+
   // 4〜7 の補正はロールごとに適用
   const finalRolls = rolls.map(roll => {
     let d = roll
@@ -594,22 +677,8 @@ export function calculateDamage(input: DamageCalcInput): DamageResult {
     }
 
     // 5. タイプ相性（へんげんじざい発動時は変換後タイプで判定）
-    let typeEff: number = getTypeEffectiveness(moveType, groundEffectiveTypes)
-    // フリーズドライ: みず タイプに対して2倍有効（通常はこおり→みず 0.5倍）
-    if (move.special === 'freeze-dry' && effectiveDefenderTypes.includes('みず')) {
-      let eff = 1
-      for (const defType of effectiveDefenderTypes) {
-        if (defType === 'みず') {
-          eff *= 2  // 常に2倍
-        } else {
-          eff *= getTypeEffectiveness('こおり', [defType])
-        }
-      }
-      typeEff = eff
-    }
-    if (typeEff !== 1) {
-      d = pokeRound(d * typeEff)
-    }
+    //    抜群は正確に ×2、いまひとつは 1 段ごとに切り捨て（Showdown modifyDamage 準拠）
+    d = applyTypeEffectiveness(d, typeEff)
 
     // 6. やけど補正（物理技0.5倍）
     // からげんきはやけどでも威力上昇（2倍）して減衰なし
@@ -627,11 +696,20 @@ export function calculateDamage(input: DamageCalcInput): DamageResult {
       d = pokeRound(d * 2)
     }
 
+    // 9. かんつうドリル / ふかしのこぶし: まもるを貫通した接触技は ×0.25
+    //    （Showdown champions mod: 最終補正 ModifyDamage の後に battle.modify(baseDamage, 0.25)）
+    if (isProtectPiercingActive(attackerAbility, input.attackerAbilityActivated, move)) {
+      d = applyModifier4096(d, 1024)
+    }
+
     return Math.max(1, d)  // 最低1ダメージ（無効タイプは0）
   })
 
   // 無効タイプは0（へんげんじざい発動時は変換後タイプで判定）
-  let typeEffCheck: number = getTypeEffectiveness(moveType, groundEffectiveTypes)
+  // フライングプレスは かくとう×ひこう の積なので、どちらかが無効なら 0
+  let typeEffCheck: number = move.special === 'flying-press'
+    ? typeEff
+    : getTypeEffectiveness(moveType, groundEffectiveTypes)
   if (move.special === 'freeze-dry') {
     // みずタイプへの無効化はない（こおりに免疫なし）
     typeEffCheck = typeEffCheck === 0 ? 0 : 1  // 0以外はすべて有効
@@ -783,6 +861,9 @@ function applyOtherModifiers(
   }
 
   // 攻撃側特性
+  // TODO: テクニシャン〜スキン特性、および下の ちからのハチマキ・タイプ強化アイテム等は
+  //   Showdown では「威力」段階（onBasePower の chainModify）の補正だが、ここでは乱数後の
+  //   ダメージに逐次掛けているため ±1 程度ずれることがある（別タスクで威力段階へ移す）
   if (attackerAbility === 'テクニシャン') {
     if ((move.power ?? 0) <= 60) d = pokeRound(d * 1.5)
   }
@@ -834,29 +915,26 @@ function applyOtherModifiers(
     d = pokeRound(d * 2)
   }
   // すなのちから: すなあらし時にいわ/はがね/じめん技1.3倍
-  if (attackerAbility === 'すなのちから' && resolveEffectiveWeather({
-    weather: input.field.weather,
-    attackerAbility: input.attackerAbility,
-    defenderAbility: input.defenderAbility,
-  }) === 'すなあらし') {
+  // 特性の天候判定のため実際の場の天候を使う
+  if (attackerAbility === 'すなのちから' && input.field.weather === 'すなあらし') {
     if (moveType === 'いわ' || moveType === 'はがね' || moveType === 'じめん') {
       d = pokeRound(d * 1.3)
     }
   }
   // スキン特性: ノーマル→他タイプ変換 + 威力1.2倍
   // だいちのはどうがフィールドでタイプ変化している場合、変換はフィールド側が行うため×1.2は乗らない
-  if ((attackerAbility === 'フェアリースキン' || attackerAbility === 'スカイスキン' ||
-       attackerAbility === 'エレキスキン' || attackerAbility === 'フリーズスキン') &&
-      move.type === 'ノーマル' && !terrainPulseActive) {
+  if (resolveSkinType(attackerAbility) !== null &&
+      move.type === 'ノーマル' && move.special !== 'weather-ball' && !terrainPulseActive) {
     d = pokeRound(d * 1.2)
   }
 
   // 持ち物補正（攻撃側）
+  // いのちのたま 5324/4096・たつじんのおび 4915/4096（Showdown の chainModify 値と丸め）
   if (attackerItem === 'いのちのたま') {
-    d = Math.floor(d * 1.3)
+    d = applyModifier4096(d, 5324)
   }
   if (attackerItem === 'たつじんのおび' && typeEff > 1) {
-    d = Math.floor(d * 1.2)
+    d = applyModifier4096(d, 4915)
   }
   if (attackerItem === 'ちからのハチマキ' && move.category === '物理') {
     d = Math.floor(d * 1.1)

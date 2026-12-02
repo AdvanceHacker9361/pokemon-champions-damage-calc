@@ -1,4 +1,5 @@
 import { calculateDamage, isMoldBreaker } from '@/domain/calculators/DamageCalculator'
+import { resolveShellSideArm } from '@/domain/calculators/ShellSideArm'
 import { calculateStats } from '@/application/usecases/CalculateStatsUseCase'
 import type { StatNatures } from '@/application/usecases/CalculateStatsUseCase'
 import type { DamageResult } from '@/domain/models/DamageResult'
@@ -48,9 +49,35 @@ export interface CalculateDamageInput {
   skipHalfBerry?: boolean
 }
 
+/**
+ * 技の使用時に決まる分類変化を解決する（シェルアームズの物理化）。
+ * 判定は 1 回の技使用につき 1 度、ランク補正込み・特性/持ち物補正なしの実数値で行う
+ * （急所によるランク無視の前の値。Showdown `getStat(stat, false, true)`）。
+ * 下流（やけど・壁・かたいツメ・接触判定・くだけるよろい等）はすべて解決後の分類/接触を参照する。
+ */
+export function prepareMoveForCalculation(
+  move: MoveData,
+  attacker: Pick<PokemonBattleState, 'baseStats' | 'sp' | 'statNatures' | 'ranks'>,
+  defender: Pick<PokemonBattleState, 'baseStats' | 'sp' | 'statNatures' | 'ranks'>,
+): MoveData {
+  if (move.special !== 'shell-side-arm') return move
+  const attackerStats = calculateStats({
+    baseStats: attacker.baseStats, sp: attacker.sp, statNatures: attacker.statNatures, ranks: attacker.ranks,
+  })
+  const defenderStats = calculateStats({
+    baseStats: defender.baseStats, sp: defender.sp, statNatures: defender.statNatures, ranks: defender.ranks,
+  })
+  return resolveShellSideArm(move, attackerStats, defenderStats)
+}
+
 export function executeDamageCalculation(
-  input: CalculateDamageInput,
+  rawInput: CalculateDamageInput,
 ): DamageResult {
+  // シェルアームズ等、技使用時の分類変化を解決（解決済みの技はそのまま）
+  const input: CalculateDamageInput = {
+    ...rawInput,
+    move: prepareMoveForCalculation(rawInput.move, rawInput.attacker, rawInput.defender),
+  }
   const CRITICAL_BLOCKER_ABILITIES = new Set(['シェルアーマー', 'カブトアーマー'])
   const attackerHasMoldBreaker = isMoldBreaker(input.attacker.abilityName)
   const effectiveCritical =

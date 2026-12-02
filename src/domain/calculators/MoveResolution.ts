@@ -10,7 +10,24 @@ interface MoveResolutionInput {
   /** 使用者が接地しているか（省略時は接地扱い） */
   attackerGrounded?: boolean
   attackerAbility?: string
-  defenderAbility?: string
+}
+
+/**
+ * スキン特性: ノーマル技 → 変換後のタイプ（威力 ×1.2 は DamageCalculator 側で適用）。
+ * タイプ解決（MoveResolution）と威力補正（DamageCalculator）の両方がこの表を参照する。
+ */
+export const SKIN_ABILITY_TYPES: Readonly<Record<string, TypeName>> = {
+  'フェアリースキン': 'フェアリー',
+  'スカイスキン': 'ひこう',
+  'エレキスキン': 'でんき',
+  'フリーズスキン': 'こおり',
+  'ドラゴンスキン': 'ドラゴン',
+}
+
+/** スキン特性（ノーマル技を変換する特性）なら変換後タイプ、それ以外は null */
+export function resolveSkinType(ability: string | null | undefined): TypeName | null {
+  if (ability == null) return null
+  return SKIN_ABILITY_TYPES[ability] ?? null
 }
 
 /** ふゆう系（じめん技を無効化する＝接地していない）特性 */
@@ -75,13 +92,20 @@ export function isTerrainPulseActive({
   return attackerGrounded ?? true
 }
 
-/** 天候系特性を含めた実効天候 */
+/**
+ * 技の使用者から見た実効天候（天候補正・ウェザーボール等「技」が参照する天候）。
+ *
+ * メガソーラー: 持ち主が技を使っている間だけ、その技は晴れとして扱われる。
+ * Showdown `Pokemon#effectiveWeather` は `battle.activePokemon?.hasAbility('megasol')`
+ * （＝行動中のポケモン）で判定するため、防御側のメガソーラーは攻撃側の技に影響しない。
+ * 特性（サンパワー・こだいかっせい・すなのちから等）の天候判定には使わず、
+ * 実際の場の天候（`field.weather`）を使うこと。
+ */
 export function resolveEffectiveWeather({
   weather,
   attackerAbility,
-  defenderAbility,
-}: Pick<MoveResolutionInput, 'weather' | 'attackerAbility' | 'defenderAbility'>): Weather {
-  if (attackerAbility === 'メガソーラー' || defenderAbility === 'メガソーラー') {
+}: Pick<MoveResolutionInput, 'weather' | 'attackerAbility'>): Weather {
+  if (attackerAbility === 'メガソーラー') {
     return 'はれ'
   }
   return weather
@@ -105,10 +129,8 @@ export function resolveWeatherAwareMoveType(input: MoveResolutionInput): TypeNam
   }
 
   if (input.moveType === 'ノーマル') {
-    if (input.attackerAbility === 'フェアリースキン') return 'フェアリー'
-    if (input.attackerAbility === 'スカイスキン') return 'ひこう'
-    if (input.attackerAbility === 'エレキスキン') return 'でんき'
-    if (input.attackerAbility === 'フリーズスキン') return 'こおり'
+    const skinType = resolveSkinType(input.attackerAbility)
+    if (skinType !== null) return skinType
   }
   return input.moveType
 }
@@ -120,7 +142,6 @@ export function resolveWeatherAwareMovePower({
   terrain,
   attackerGrounded,
   attackerAbility,
-  defenderAbility,
 }: {
   movePower: number | null | undefined
   moveSpecial?: SpecialMoveTag | null
@@ -128,10 +149,9 @@ export function resolveWeatherAwareMovePower({
   terrain?: TerrainField
   attackerGrounded?: boolean
   attackerAbility?: string
-  defenderAbility?: string
 }): number | null {
   if (moveSpecial === 'weather-ball' &&
-      resolveEffectiveWeather({ weather, attackerAbility, defenderAbility }) !== null) {
+      resolveEffectiveWeather({ weather, attackerAbility }) !== null) {
     return 100
   }
   if (isTerrainPulseActive({ moveSpecial, terrain, attackerGrounded })) {

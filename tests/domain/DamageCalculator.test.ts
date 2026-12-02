@@ -81,7 +81,7 @@ describe('DamageCalculator', () => {
       expect(resolveWeatherAwareMovePower({ movePower: 50, moveSpecial: 'weather-ball', weather: 'はれ' })).toBe(100)
     })
 
-    it('メガソーラーはウェザーボール表示でも晴れ扱いになる', () => {
+    it('メガソーラーはウェザーボール表示でも晴れ扱いになる（使用者のみ）', () => {
       expect(resolveWeatherAwareMoveType({
         moveType: 'ノーマル',
         moveSpecial: 'weather-ball',
@@ -92,7 +92,7 @@ describe('DamageCalculator', () => {
         movePower: 50,
         moveSpecial: 'weather-ball',
         weather: null,
-        defenderAbility: 'メガソーラー',
+        attackerAbility: 'メガソーラー',
       })).toBe(100)
     })
   })
@@ -406,7 +406,7 @@ describe('DamageCalculator', () => {
       expect(megaSolarResult.max).toBeGreaterThan(normalResult.max)
     })
 
-    it('防御側のメガソーラーでもウェザーボールは晴れ扱いになる', () => {
+    it('防御側のメガソーラーはウェザーボールに影響しない（行動中のポケモンのみ晴れ扱い）', () => {
       const move: MoveData = {
         ...makeSpecialMove('ウェザーボール', 'ノーマル', 50),
         special: 'weather-ball',
@@ -424,8 +424,15 @@ describe('DamageCalculator', () => {
         move,
         field: createDefaultBattleField(),
       })
+      const normalResult = calculateDamage({
+        ...baseInput,
+        attackerTypes: ['ノーマル'],
+        move,
+        field: createDefaultBattleField(),
+      })
 
-      expect(Array.from(defenderMegaSolarResult.rolls)).toEqual(Array.from(sunnyResult.rolls))
+      expect(Array.from(defenderMegaSolarResult.rolls)).toEqual(Array.from(normalResult.rolls))
+      expect(Array.from(defenderMegaSolarResult.rolls)).not.toEqual(Array.from(sunnyResult.rolls))
     })
 
     it('砂嵐のいわタイプ特防補正はサイコショックが参照するBに適用しない', () => {

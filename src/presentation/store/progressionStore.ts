@@ -11,6 +11,11 @@ export interface AttackPayload {
   label: string
   /** 技名（吸収率などの技データ参照用。label はポケモン名等を含む表示用文字列のため別持ち） */
   moveName?: string
+  /**
+   * 加算時に解決した接触判定（シェルアームズの物理化など、技データと異なる場合のみ保存）。
+   * 未指定なら技データの `flags.contact` を使う
+   */
+  contact?: boolean
   /** マルチスケイル等が発動した状態のロール（1回分） */
   rolls: number[]
   /** HP満タン特性なしの素ダメロール（hadMultiscale=false のときは rolls と同値） */
