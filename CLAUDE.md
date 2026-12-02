@@ -3,7 +3,7 @@
 ## プロジェクト概要
 
 ポケモンチャンピオンズ向けダメージ計算機（React + TypeScript + Vite）。  
-GitHub Pages でホスティング、PWA 対応。現在バージョン: **3.21.6**
+GitHub Pages でホスティング、PWA 対応。現在バージョン: **4.0.0**
 
 - 本番 URL: `https://advancehacker9361.github.io/pokemon-champions-damage-calc/`
 - リポジトリ: `advancehacker9361/pokemon-champions-damage-calc`
@@ -802,10 +802,40 @@ src/
 #### テスト
 - `BattleSequenceCalc.test.ts` に3件追加（1D primitive `calcCombinedKoProbability` との一致 / `extractDefenderDamageDistribution` / `attackerHp` 指定痛み分け）
 
-### 未リリース: レギュレーション M-D 準備（2026-11-30 時点。main マージは 12/2 以降）
+### V4.0.0: レギュレーション M-D 対応（2026-12-02）
+
+#### Showdown `champions` mod との全件突合（12/2 実施）
+- 一次情報: Showdown の `data/mods/champions/{moves,abilities,items,learnsets,formats-data,scripts,conditions}.ts`（M-D 対応済み。pokedex は本体を使用）と `config/formats.ts`。`[Gen 9 Champions] BSS Reg M-D` は banlist なし、Reg M-C の banlist（Adrenaline Orb / Assault Vest / Choice Band / Choice Specs / Flame Orb / Mirror Herb / Toxic Orb / Weakness Policy と Heatranite / Latiasite / Latiosite / Tatsugirinite）が **M-D の新規解禁分**
+- 使用可否は `mod_champions_formats-data.ts`（`tier: "Illegal"` / `isNonstandard` 以外）。使用可能 381 フォルムのうち未収録だった 11 匹＋メガケケンカニを追加。種族値・タイプ・体重・特性の差分は 0 件
+- **データ追加**: アローラライチュウ(10100)・ガラルヤドラン(10165)・パルデアケンタロス 3 種(10250〜10252)・カクレオン(352)・ヒヤッキー(516)・パンプジン 3 サイズ(10030〜10032、既存 711 は「パンプジン(ふつうのサイズ)」に改名)・ヒスイクレベース(10243)、`mega-crabominable`、持ち物 かえんだま・どくどくだま・ビビリだま、特性 クイックドロウ・へんしょく、技 18 件（CHANGELOG 参照）
+- **技の差分修正**: 威力（ほのおのムチ 90・であいがしら 100・Gのちから 90・ラスターパージ/ミストボール 95・バリアーラッシュ 90・かげぬい 90・トロピカルキック 85）、クラブハンマー 命中 95、ゆきなだれ 優先度 −4、クロスチョップ・ゴッドバード・きりさく `critChance: 1`、ワイルドボルト 反動 1/4、せいちょう くさ・ねむる エスパー、各種フラグ（bullet / pulse / slice / contact / bite / sound）、インファイト・ばかぢから・アームハンマーの `selfStatDrop(s)`、威力選択 `powerOptions`（ふんか・しおふき・ドラゴンエナジー・にぎりつぶす・ライジングボルト・りんしょう・どくばりセンボン・きまぐレーザー）、英名（おはかまいり=Last Respects・うらみつらみ=Bitter Malice・ドラゴンアロー=Dragon Darts・フレアソング=Torch Song）
+- **PP 規則**: Champions の PP は `calculatePP = (基礎PP / 5 + 1) × 4`（基礎 PP は 20 で頭打ち、mod の `pp` 上書きを適用後）＝ **5 → 8、10 → 12、15 → 16、20 以上 → 20**。旧データは基礎 10 を 16 としていた約 70 件を修正（altema の技一覧の例とも一致）。Champions 非合法（Past）の 5 技は未修正
+- **特性名**: みえないこぶし → ふかしのこぶし、いかりのツボ → いかりのつぼ（重複エントリ削除）、サージサーファー → サーフテール。Z-A 特性の英名と calcTag を Showdown 表記へ（Mega Sol / Dragonize / Eelevate / Fire Mane / Special Order。**とくじょう の英名は Special Order**）
+
+#### エンジン（12/2 追加分）
+- **どくぼうそう / ねつぼうそう**: `DamageCalculator.resolvePower` の威力段階倍率（じゅうでん と同じ枠で連結し 1 回だけ `pokeRound`）。どくぼうそう = どく/もうどく ∧ 物理 → ×2（champions mod `toxicboost` は chainModify(2)。本編は 1.5）、ねつぼうそう = やけど ∧ 特殊 → ×1.5
+- **スキン特性の一元化**: `MoveResolution.SKIN_ABILITY_TYPES` / `resolveSkinType(ability)`（フェアリー・スカイ・エレキ・フリーズ・**ドラゴンスキン**）。タイプ解決と ×1.2 の両方が参照。ウェザーボールには ×1.2 を乗せない（Showdown `noModifyType`）。フィールド無しの だいちのはどう は従来どおり変換・×1.2 あり（既存テストでピン留め。Showdown では対象外＝既知の差分）
+- **メガソーラー**: `resolveEffectiveWeather({ weather, attackerAbility })`（`defenderAbility` 引数を削除）。晴れ扱いは持ち主自身の技の天候補正と ウェザーボール のみ（Showdown `Pokemon#effectiveWeather` の `battle.activePokemon?.hasAbility('megasol')`）。サンパワー・こだいかっせい・すなのちから・すなあらし/ゆきの防御補正は `field.weather` で判定
+- **まもる貫通**: `isProtectPiercingActive(ability, activated, move)`（かんつうドリル / ふかしのこぶし ∧ 発動トグル ∧ 接触技）→ すべての最終補正の後に `applyModifier4096(d, 1024)`（×0.25）。`PokemonPanel.ACTIVATABLE_ABILITIES` に「まもる貫通（接触技 ×0.25）」（既定オフ）
+- **丸め**: `applyTypeEffectiveness(d, typeEff)`（抜群は段ごとに正確に ×2、いまひとつは段ごとに `floor(d/2)`。旧実装の `pokeRound(d × 0.25)` は端数 .75 で +1）、`applyModifier4096(value, modifier)`（Showdown `battle.modify` と同じ `floor((floor(v·m) + 2047) / 4096)`）で いのちのたま 5324・たつじんのおび 4915。タイプ相性は `resolveMoveTypeEffectiveness(moveType, special, defenderTypes)` でロール外で 1 回だけ解決
+- **フライングプレス**（`special: 'flying-press'`）: 相性 = かくとう × ひこう。技タイプは かくとう のまま（STAB・特性・持ち物・半減実の種類は かくとう）
+- **シェルアームズ**（`special: 'shell-side-arm'`）: `src/domain/calculators/ShellSideArm.ts`（`resolveShellSideArmCategory` / `resolveShellSideArm` / `isShellSideArmPhysical`）。`floor(floor(floor(22 × 90 × A) / B) / 50)` と特殊側を、ランク込み・補正なしの実数値で比較し、物理が大きければ 物理＋接触（同値は特殊）。`CalculateDamageUseCase.prepareMoveForCalculation` が 1 回だけ解決（解決済みは再判定しない）。`CalculatedMoveResult.shellSideArmPhysical` → 結果行「物理化」バッジ、加算時は `AttackPayload.contact = true` を保存し `makeIsContactAttack` が優先
+- **しおづけ**: `PASSIVE_PRESETS` の `saltCure` 1/16・`saltCureWeak`（みず/はがね）1/8（champions mod）
+- テスト: `tests/domain/RegMDEngine.test.ts`（34 件）、`tests/application/ShellSideArm.test.ts`（10 件）、`tests/application/RegMDIntegration.test.ts`（収録データとエンジンの配線 4 件）、`data-integrity.test.ts` の `Reg.M-D data`
+
+#### 既知の差分・未対応（V4.0.0 時点）
+- **威力段階の補正を乱数後に掛けている**: テクニシャン・かたいツメ・ちからずく・スキン ×1.2・ちからのハチマキ・ものしりメガネ・タイプ強化アイテム等は Showdown では `onBasePower` の chainModify（威力段階）だが、`applyOtherModifiers` で最終ダメージに逐次掛けているため ±1 ずれる乱数がある（コードに TODO。威力段階へ移す際は `@smogon/calc` 等とのクロスチェックを推奨）
+- ダブルバトルの範囲技補正 ×0.75 は未対応（シングル前提）
+- シェルアームズの被ダメ（`incoming`）側は ゴツゴツメット の接触判定が技データのまま（非接触扱い）
+- オーラぐるま のタイプ変化（モルペコ はらぺこもよう → あく）は未対応。ビビリだま・クイックドロウ・へんしょく・とびだすハバネロ は名前のみ
+- 収録しているが Champions では使えないもの（ポケモン約 560・技約 130・持ち物約 65。パンチグローブ・いかさまダイス・しんかのきせき・ブーストエナジー・混乱実 等）は絞り込んでいない（上位互換として残す）
+- 変化技 28 件（とける・ちからをすいとる 等）は未収録（ダメージ計算に影響しないため）
+
+#### 11/30 までの準備分（もらいび引き継ぎ・みずがため・みがわり・すじがねいり）
+
 
 - **公式確定分のみ収録**: 新規 24 匹・新メガ 4 種のうち、発表済みは ヒードラン／ヘイラッシャ／シャリタツ（いずれも収録済みだった）と メガヒードラン／メガシャリタツ のみ。残り 21 匹・メガ 2 種は未発表のため未対応（推測で追加しない）
-- データ: `mega-heatran`（みずがため）/ `mega-tatsugiri`（とくじょう）、特性 とくじょう（`premium-grade`）、技 マグマストーム・いっちょうあがり、12/2 命中調整 5 技、こおりのいぶき・すいりゅうれんだ の `alwaysCrit`
+- データ: `mega-heatran`（みずがため）/ `mega-tatsugiri`（とくじょう）、特性 とくじょう（Special Order / `special-order`）、技 マグマストーム・いっちょうあがり、12/2 命中調整 5 技、こおりのいぶき・すいりゅうれんだ の `alwaysCrit`
 - **もらいび引き継ぎ**: `pokemonStore.flashFireBoosted`（ほのお威力アップ状態の唯一の持ち主。特性がもらいびの間は `abilityActivated` と同値）。`setMega` / `setMegaForm` で保持、`setPokemon` / `setAbility` / `reset` で解除。計算へは `isFlashFireCarried(store)` = `flashFireBoosted && abilityName === 'もらいび' && effectiveAbility !== 'もらいび'` を `attackerFlashFireBoosted` として渡し、`DamageCalculator.isFlashFireBoostActive()` が従来経路（もらいび＋発動トグル）と合わせて ×1.5 を 1 回だけ適用。`megaEvolve` イベントの前は基本形態＋もらいび、後はメガ特性＋引き継ぎフラグ。スナップショット・`swapStores`・`buildLibraryStore`（正規化で false）対応。旧保存タブは `effectiveAbility === 'もらいび' && abilityActivated` から導出
 - **みずがため**: `CalculateMoveResultsUseCase.withPerHitDefShift` に追加（防御側 みずがため ∧ 解決後タイプが みず ∧ 防御で受ける技 → 前ヒット 1 回ごとに B+2、±6 でクランプ）。現行データでは確定急所でない物理みず連続技が無いため、実質おやこあいの子ヒットで効く
 - **みがわりモデル（ダメージ進行）**:
@@ -822,7 +852,7 @@ src/
 - **すじがねいり（みがわり無視）**: `src/domain/calculators/SubstituteBypass.ts` が みがわり貫通の唯一の判定元。`SUBSTITUTE_BYPASS_ABILITIES`（すりぬけ・すじがねいり）、`SCREEN_BYPASS_ABILITIES`（すりぬけのみ）、`resolveSubstituteBypass({ attackerAbility, move })` → `{ bypass, reason: 'ability' | 'sound' | null, detail }`、`ignoresScreens(ability)`。単発の結果行では `DamageResultRow` の「みがわり貫通」バッジ（「防御ランク無視」の隣、`title` に理由）で示し、ダメージ進行の みがわり モデル（上記）もこのモジュールを参照する。同時に すりぬけ の壁無視を `applyOtherModifiers` の壁補正（急所と同じ条件）に追加。テスト: `tests/domain/SubstituteBypass.test.ts` / `InfiltratorScreens.test.ts` / `tests/presentation/substituteBypassBadge.test.tsx`
 - `scripts/check-regulation-roster.mjs <名簿> [--showdown <dir>]`: 名簿（1 行 1 件、`mega:` / `item:` / `move:` 接頭辞、`#` コメント）から未収録・Showdown との差分・習得技の収録漏れを出力。未収録があれば終了コード 1。Showdown の `pokedex.ts` / `moves.ts` / `learnsets.ts` は `raw.githubusercontent.com/smogon/pokemon-showdown/master/data/` から取得
 - テスト: `tests/domain/FlashFireCarry.test.ts`、`tests/application/WaterCompaction.test.ts`、`tests/presentation/flashFireCarry.test.tsx`、`data-integrity.test.ts` の `Reg.M-D data`
-- **リリース日（12/2）の手順**: ① 公式お知らせ（champions-news.pokemon-home.com の page/877・878）で全名簿とメガ 2 種・種族値を確認 → ② 名簿を作って上記スクリプトで差分抽出 → ③ 未収録分を追加し `Reg.M-D data` テストにピン留め → ④ バージョン採番・CHANGELOG の Unreleased を確定 → ⑤ main マージ
+- 新レギュレーション時の手順: ① Showdown の `data/mods/champions/` と `config/formats.ts` を取得 → ② formats-data の使用可能種・技・持ち物をリポジトリと突合（`scripts/check-regulation-roster.mjs` も利用可）→ ③ 未収録分を追加し `Reg.M-D data` 相当のテストにピン留め → ④ バージョン採番・CHANGELOG 確定 → ⑤ main マージ
 - 既知の未対応: もらいび補正は `move.type` で判定しており、はれ時のウェザーボールには乗らない（従来からの挙動）。とくじょうの特攻 +1 は自動適用しない
 
 ### V3.21.6: ルガルガンの3フォルム（2026-11-15）
@@ -832,7 +862,7 @@ src/
 ### V3.21.3〜V3.21.5: ヒスイウインディ関連の収録（2026-11-08）
 
 - **V3.21.3** ヒスイウインディ（Arcanine-Hisui, id=10059）を `pokemon.json` に追加。**V3.21.4** で隠れ特性を いわはこび → **いしあたま** に修正（いわはこび はオトシドリ）
-- **V3.21.5** 技「だいふんげき」（Raging Fury）を `moves.json` に追加: ほのお／物理／120／命中100／PP 10 → Champions 換算 16、`flags.contact: false`、`special: null`、`hasSecondaryEffect` なし（自分の混乱は Sheer Force 対象外）。2〜3ターン固定行動＋終了後混乱はダメージ計算外。`ja.json` に `"raging fury"`、`data-integrity.test.ts` にピン留め。ヒスイウインディ以外にも ゴウカザル・エンブオー・バクフーン・エンテイ 等が習得（本ツールは技の習得制限を持たないため、どのポケモンでも選択可能）
+- **V3.21.5** 技「だいふんげき」（Raging Fury）を `moves.json` に追加: ほのお／物理／120／命中100／PP 10 → Champions 換算 12（V4.0.0 で 16 から修正）、`flags.contact: false`、`special: null`、`hasSecondaryEffect` なし（自分の混乱は Sheer Force 対象外）。2〜3ターン固定行動＋終了後混乱はダメージ計算外。`ja.json` に `"raging fury"`、`data-integrity.test.ts` にピン留め。ヒスイウインディ以外にも ゴウカザル・エンブオー・バクフーン・エンテイ 等が習得（本ツールは技の習得制限を持たないため、どのポケモンでも選択可能）
 
 ### V3.21.2: きのみ発動の時系列表示（2026-11-05）
 
@@ -1388,10 +1418,11 @@ type ProgressionEvent =
 | `src/application/usecases/FindOptimalSpUseCase.ts` | 耐久調整ロジック（二分探索 + 全組み合わせ列挙） |
 | `src/infrastructure/version.ts` | `__APP_VERSION__`（Vite が package.json から注入） |
 | `src/domain/calculators/SpecialMoveCalc.ts` | 特殊技の威力解決（体重依存・ジャイロボール・ヘビーボンバー等） |
-| `src/data/json/pokemon-mega.json` | メガポケモンデータ（`weight` フィールド含む全 88 件。Z形態は basePokemonId を共有） |
-| `src/domain/calculators/SubstituteBypass.ts` | みがわり貫通（すりぬけ・すじがねいり・音技）と壁無視（すりぬけ）の判定。結果行バッジとエンジンの壁補正で共有（Reg.M-D 準備で追加） |
-| `src/presentation/components/results/SubstituteGhostRow.tsx` / `substituteGhostText.ts` | みがわりの作成・被弾・破壊・貫通を示す読み取り専用ゴースト行と文言ヘルパー（Reg.M-D 準備で追加） |
-| `scripts/check-regulation-roster.mjs` | 新レギュレーションの名簿と Showdown データから未収録ポケモン/メガ/持ち物/技と習得技の収録漏れを洗い出す（Reg.M-D 準備で追加） |
+| `src/data/json/pokemon-mega.json` | メガポケモンデータ（`weight` フィールド含む全 91 件。Z形態は basePokemonId を共有） |
+| `src/domain/calculators/ShellSideArm.ts` | シェルアームズの物理/特殊解決（`resolveShellSideArmCategory` / `resolveShellSideArm`）。ユースケース層 `prepareMoveForCalculation` から 1 回だけ呼ぶ（V4.0.0） |
+| `src/domain/calculators/SubstituteBypass.ts` | みがわり貫通（すりぬけ・すじがねいり・音技）と壁無視（すりぬけ）の判定。結果行バッジとエンジンの壁補正で共有（V4.0.0） |
+| `src/presentation/components/results/SubstituteGhostRow.tsx` / `substituteGhostText.ts` | みがわりの作成・被弾・破壊・貫通を示す読み取り専用ゴースト行と文言ヘルパー（V4.0.0） |
+| `scripts/check-regulation-roster.mjs` | 新レギュレーションの名簿と Showdown データから未収録ポケモン/メガ/持ち物/技と習得技の収録漏れを洗い出す（V4.0.0） |
 | `tests/domain/pkdxCrossCheck.test.ts` | pkdx v0.4.12 の damage engine との挙動一致テスト |
 
 ---
