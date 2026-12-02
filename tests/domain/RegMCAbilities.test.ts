@@ -356,7 +356,12 @@ describe('レギュレーション M-C 追加特性', () => {
       const base = dmg({ move: fireMove })
       const dry = dmg({ move: fireMove, defenderAbility: 'かんそうはだ' })
       expect(dry.max).toBeGreaterThan(base.max)
-      expect(dry.max).toBe(Math.floor(base.max * 1.25))
+      // 威力段階の補正（Showdown dryskin: onSourceBasePower chainModify(1.25) = 5120/4096）:
+      // 威力 pokeRound(100 × 5120 / 4096) = 125 と同じロール。
+      // 最大 = floor(floor(22×125×180/130)/50)+2 = 78（旧実装の最終ダメージ ×1.25 では 77）
+      const power125 = dmg({ move: { ...fireMove, power: 125 } })
+      expect(dry.rolls).toEqual(power125.rolls)
+      expect(dry.max).toBe(78)
     })
 
     it('ふゆう の じめん無効化は従来どおり（かたやぶり・接地で解除）', () => {

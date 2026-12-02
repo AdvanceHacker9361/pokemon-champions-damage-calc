@@ -204,19 +204,26 @@ describe('フィールド補正の接地判定（V3.20.0）', () => {
   })
   it('ミストフィールドのドラゴン半減は接地した受け手のみ', () => {
     const noTerrain = dmg({ move: physDragon })
-    expect(dmg({ move: physDragon, field: misty }).max).toBe(Math.floor(noTerrain.max / 2))
+    // 半減は威力段階（Showdown mistyterrain: onBasePower chainModify(0.5)）: 威力 100 → 50 と同じロール。
+    // 基本ダメージ floor(floor(22×50×180/130)/50)+2 = 32（旧実装の最終ダメージ半減では 31）
+    const halvedPower = dmg({ move: { ...physDragon, power: 50 } })
+    expect(halvedPower.max).toBe(32)
+    expect(dmg({ move: physDragon, field: misty }).rolls).toEqual(halvedPower.rolls)
     expect(dmg({ move: physDragon, field: misty, defenderTypes: ['ひこう'] }).rolls).toEqual(noTerrain.rolls)
     expect(dmg({ move: physDragon, field: misty, defenderAbility: 'ふゆう' }).rolls).toEqual(noTerrain.rolls)
     // うちおとす（接地トグル）で再び半減対象になる
-    expect(dmg({ move: physDragon, field: misty, defenderTypes: ['ひこう'], defenderGrounded: true }).max)
-      .toBe(Math.floor(noTerrain.max / 2))
+    expect(dmg({ move: physDragon, field: misty, defenderTypes: ['ひこう'], defenderGrounded: true }).rolls)
+      .toEqual(halvedPower.rolls)
   })
   it('グラスフィールドのじしん半減は接地した受け手のみ', () => {
-    const noTerrain = dmg({ move: physGround })
-    expect(dmg({ move: physGround, field: grassy }).max).toBe(Math.floor(noTerrain.max / 2))
+    // 半減は威力段階（Showdown grassyterrain: onBasePower chainModify(0.5)）: 威力 100 → 50 と同じロール。
+    // 基本ダメージ floor(floor(22×50×180/130)/50)+2 = 32（旧実装の最終ダメージ半減では 31）
+    const halvedPower = dmg({ move: { ...physGround, power: 50 } })
+    expect(halvedPower.max).toBe(32)
+    expect(dmg({ move: physGround, field: grassy }).rolls).toEqual(halvedPower.rolls)
     expect(dmg({ move: physGround, field: grassy, defenderItem: 'ふうせん', defenderTypes: ['ノーマル'] }).max).toBe(0)
     // ふうせん所持はじめん技自体が無効（0）なので、半減判定は くろいてっきゅう で接地させて確認
     const forced = dmg({ move: physGround, field: grassy, defenderItem: 'くろいてっきゅう' })
-    expect(forced.max).toBe(Math.floor(noTerrain.max / 2))
+    expect(forced.rolls).toEqual(halvedPower.rolls)
   })
 })

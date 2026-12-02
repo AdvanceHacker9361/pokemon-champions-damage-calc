@@ -621,7 +621,9 @@ describe('DamageCalculator', () => {
       expect(gemResult.max).toBeGreaterThan(plateResult.max)
     })
 
-    it('メトロノームは指定倍率で技威力を上げる', () => {
+    it('メトロノームは指定倍率を最終補正として掛ける', () => {
+      // Showdown の metronome（持ち物）は onModifyDamage の chainModify（最終補正）。
+      // ×2.0 = 8192/4096 は modify で正確に 2 倍になるため、各ロールが補正なしのちょうど 2 倍
       const move = makePhysicalMove('ストーンエッジ', 'いわ', 100)
       const normalResult = calculateDamage({ ...baseInput, move })
       const boostedResult = calculateDamage({
@@ -630,13 +632,14 @@ describe('DamageCalculator', () => {
         attackerItem: 'メトロノーム',
         attackerMetronomeMultiplier: 2,
       })
-      const doubledPowerResult = calculateDamage({
-        ...baseInput,
-        move: { ...move, power: 200 },
-      })
 
       expect(boostedResult.max).toBeGreaterThan(normalResult.max)
-      expect(Array.from(boostedResult.rolls)).toEqual(Array.from(doubledPowerResult.rolls))
+      expect(Array.from(boostedResult.rolls)).toEqual(Array.from(normalResult.rolls).map(r => r * 2))
+      // ×1.2 = 4915/4096: floor((floor(d × 4915) + 2047) / 4096)
+      const x12 = calculateDamage({ ...baseInput, move, attackerItem: 'メトロノーム', attackerMetronomeMultiplier: 1.2 })
+      expect(Array.from(x12.rolls)).toEqual(
+        Array.from(normalResult.rolls).map(r => Math.floor((r * 4915 + 2047) / 4096)),
+      )
     })
 
     it('メトロノーム以外の持ち物では倍率指定を無視する', () => {

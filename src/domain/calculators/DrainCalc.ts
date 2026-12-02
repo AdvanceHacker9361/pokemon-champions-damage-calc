@@ -6,7 +6,7 @@
  * BattleSequenceCalc の攻守シミュレーション（calcDrainHeal 経由）と同一式を共有する。
  *
  * おおきなねっこ所持時は回復量をさらに ×5324/4096（≒1.3倍）する（Gen6+仕様）。
- * 固定小数点の五捨五超入は DamageCalculator.applyField13x と同じ丸め方式に揃えている。
+ * 固定小数点の五捨五超入は DamageCalculator の applyModifier4096（Showdown `battle.modify`）と同じ丸め方式に揃えている。
  */
 
 /** おおきなねっこの回復量ブースト（5324/4096 の固定小数点丸め） */

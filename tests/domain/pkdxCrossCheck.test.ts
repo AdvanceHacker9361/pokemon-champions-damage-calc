@@ -275,7 +275,7 @@ describe('pkdx クロスチェック: basic formula', () => {
 })
 
 // ─────────────────────────────────────────────────────────────
-// エレキフィールドの適用順を検証（pkdx と一致すべき）
+// エレキフィールドの適用順を検証（Showdown / @smogon/calc に合わせ威力段階へ移動。pkdx とは既知の差分）
 // ─────────────────────────────────────────────────────────────
 describe('pkdx クロスチェック: エレキフィールド適用順', () => {
   function makeField(terrain: 'エレキ' | null) {
@@ -295,16 +295,20 @@ describe('pkdx クロスチェック: エレキフィールド適用順', () => 
       move, field: makeField(isField ? 'エレキ' : null), isCritical: false,
     })
   }
-  it('エレキフィールド中のでんき技は全ロールで pkdx と同じダメージを返す', () => {
-    // pkdx の算出（terrain を base に先適用・5325/4096 で round5）
-    //   damage_base = 46 → round5(46, 5325) = 60
-    //   各ロール: floor(60 * r / 100)
-    const expectedPkdx = [
-      51, 51, 52, 52, 53, 54, 54, 55, 55, 56, 57, 57, 58, 58, 59, 60,
+  it('エレキフィールド中のでんき技は威力段階で 5325/4096 を掛ける（Showdown / @smogon/calc 準拠。pkdx とは差分）', () => {
+    // pkdx v0.4.12 は terrain を基本ダメージに掛ける（damage_base = 46 → round5(46, 5325) = 60、
+    //   各ロール floor(60 * r / 100) = 51, 51, 52, 52, 53, 54, 54, 55, 55, 56, 57, 57, 58, 58, 59, 60）。
+    // Showdown（data/moves.ts electricterrain: onBasePower chainModify([5325, 4096])）と
+    // @smogon/calc（calculateBPModsSMSSSV の terrainMultiplier）はどちらも威力段階の補正:
+    //   威力 = pokeRound(50 × 5325 / 4096) = pokeRound(65.002) = 65
+    //   基本ダメージ = floor(floor(22 × 65 × 200 / 100) / 50) + 2 = floor(2860 / 50) + 2 = 59
+    //   各ロール: floor(59 * r / 100)（@smogon/calc Gen 9 の同条件の出力と一致）
+    const expected = [
+      50, 50, 51, 51, 52, 53, 53, 54, 54, 55, 56, 56, 57, 57, 58, 59,
     ]
     const r = run(true)
     for (let i = 0; i < 16; i++) {
-      expect(r.rolls[i]).toBe(expectedPkdx[i])
+      expect(r.rolls[i]).toBe(expected[i])
     }
   })
 })
