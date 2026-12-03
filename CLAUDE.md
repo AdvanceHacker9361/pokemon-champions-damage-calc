@@ -802,7 +802,7 @@ src/
 #### テスト
 - `BattleSequenceCalc.test.ts` に3件追加（1D primitive `calcCombinedKoProbability` との一致 / `extractDefenderDamageDistribution` / `attackerHp` 指定痛み分け）
 
-### 未リリース: きずなへんげゲッコウガ（2026-12-03）
+### V4.0.0 追補: きずなへんげゲッコウガ（2026-12-03、バージョン据え置きでデプロイ）
 
 - **仕様の根拠**: Showdown の `champions` mod で `greninjabond` は使用可（`greninjaash` は Illegal）。`battlebond` は上書きなし＝第 9 世代仕様（技で相手を倒すと A・C・S +1、1 試合 1 回。フォルム変化・みずしゅりけん強化なし）。攻略サイトでは Champions のゲッコウガの特性に きずなへんげ が載っておらず、ゲーム内での裏付けは未確認
 - **データ**: `pokemon.json` に id=10116「ゲッコウガ(きずなへんげ)」（`Greninja-Bond`、特性 きずなへんげ のみ、`megaEvolutionKey: mega-greninja`）。id=658 の特性は げきりゅう／へんげんじざい に変更。`abilities.json` の calcTag は `battle-bond`
