@@ -45,6 +45,8 @@ function swapStores() {
     metronomeMultiplier: s.metronomeMultiplier,
     grounded: s.grounded,
     glaiveRushVulnerable: s.glaiveRushVulnerable,
+    battleBondTriggered: s.battleBondTriggered,
+    battleBondApplied: s.battleBondApplied,
     flashFireBoosted: s.flashFireBoosted,
     baseStats: s.baseStats,
     types: s.types,

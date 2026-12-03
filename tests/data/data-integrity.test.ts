@@ -1097,4 +1097,23 @@ describe('Reg.M-D data', () => {
     expect(mv('きあいパンチ').pp).toBe(20)
     expect(mv('まもる').pp).toBe(8)
   })
+
+  it('ゲッコウガ(きずなへんげ): 別フォルムとして収録し、通常ゲッコウガの特性から きずなへんげ を外す', () => {
+    const plain = pokemon.find(p => p.id === 658)!
+    const bond = pokemon.find(p => p.id === 10116)!
+    expect(plain.abilities).toEqual(['げきりゅう', 'へんげんじざい'])
+    expect(bond).toMatchObject({
+      name: 'ゲッコウガ(きずなへんげ)',
+      nameEn: 'Greninja-Bond',
+      types: ['みず', 'あく'],
+      baseStats: { hp: 72, atk: 95, def: 67, spa: 103, spd: 71, spe: 122 },
+      abilities: ['きずなへんげ'],
+      megaEvolutionKey: 'mega-greninja',
+      weight: 40,
+    })
+    expect(bond.baseStats).toEqual(plain.baseStats)
+    // Champions で使用不可の ゲッコウガ(ＡＳＨ) は収録しない
+    expect(pokemon.some(p => p.nameEn === 'Greninja-Ash')).toBe(false)
+    expect(abilities.find(a => a.name === 'きずなへんげ')?.calcTag).toBe('battle-bond')
+  })
 })

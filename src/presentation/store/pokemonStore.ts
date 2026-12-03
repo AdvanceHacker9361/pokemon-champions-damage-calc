@@ -92,6 +92,13 @@ export interface PokemonStore {
    */
   glaiveRushVulnerable: boolean
   /**
+   * きずなへんげ発動後の状態（相手を技で倒した後、A・C・S が 1 段階上昇。1 試合に 1 回）。
+   * ON/OFF は ranks の atk/spa/spe を ±1 する（battleBondApplied に実際に加算した分を記録）
+   */
+  battleBondTriggered: boolean
+  /** ON 時に実際に加算した段階（+6 で頭打ちなら 0）。OFF で厳密に元へ戻すために保持 */
+  battleBondApplied: BattleBondApplied
+  /**
    * もらいびの「ほのお威力アップ状態」（2026/12/2 調整でメガシンカ後も継続）。
    * 唯一の状態源。特性がもらいびの間は abilityActivated と常に一致し、
    * メガシンカでもらいび以外の特性になっても保持される
@@ -128,9 +135,16 @@ export interface PokemonStore {
   setMetronomeMultiplier: (v: number) => void
   setGrounded: (v: boolean) => void
   setGlaiveRushVulnerable: (v: boolean) => void
+  setBattleBondTriggered: (v: boolean) => void
   setFlashFireBoosted: (v: boolean) => void
   reset: () => void
 }
+
+/** きずなへんげで上昇するステータス */
+export const BATTLE_BOND_STATS = ['atk', 'spa', 'spe'] as const
+export type BattleBondApplied = Record<(typeof BATTLE_BOND_STATS)[number], number>
+export const BATTLE_BOND_ABILITY = 'きずなへんげ'
+const NO_BATTLE_BOND_APPLIED: BattleBondApplied = { atk: 0, spa: 0, spe: 0 }
 
 const DEFAULT_BASE_STATS: BaseStats = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }
 const DEFAULT_RANKS: Record<StatKey, number> = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }
@@ -148,6 +162,8 @@ const COMMON_RESET_FIELDS = {
   focusEnergyActive: false,
   chargeActive: false,
   glaiveRushVulnerable: false,
+  battleBondTriggered: false,
+  battleBondApplied: NO_BATTLE_BOND_APPLIED,
   flashFireBoosted: false,
 }
 
@@ -178,6 +194,8 @@ function createPokemonStore() {
     metronomeMultiplier: 1,
     grounded: false,
     glaiveRushVulnerable: false,
+    battleBondTriggered: false,
+    battleBondApplied: NO_BATTLE_BOND_APPLIED,
     flashFireBoosted: false,
     baseStats: { ...DEFAULT_BASE_STATS },
     types: [],
@@ -269,6 +287,10 @@ function createPokemonStore() {
       if (isMega && pokemonId) {
         const mega = PokemonRepository.getMegaByBaseId(pokemonId)
         if (mega) return
+      }
+      // きずなへんげ以外へ変更したら発動状態を解除（+1 段階も元に戻す）
+      if (name !== BATTLE_BOND_ABILITY && get().battleBondTriggered) {
+        get().setBattleBondTriggered(false)
       }
       // 特性を選び直したら条件トグルと同様に もらいび状態も解除する
       set({
@@ -413,6 +435,28 @@ function createPokemonStore() {
     setGrounded: (v) => set({ grounded: v }),
 
     setGlaiveRushVulnerable: (v) => set({ glaiveRushVulnerable: v }),
+
+    // ON: A/C/S を +1（+6 は据え置き）し実加算分を記録 / OFF: 記録した分だけ戻す。
+    // 手動でランクを変えた後でも、加算した分だけを引くので ON→OFF は他の変更を壊さない
+    setBattleBondTriggered: (v) => set(s => {
+      if (s.battleBondTriggered === v) return {}
+      const ranks = { ...s.ranks }
+      const applied: BattleBondApplied = { atk: 0, spa: 0, spe: 0 }
+      for (const stat of BATTLE_BOND_STATS) {
+        if (v) {
+          const next = Math.min(6, ranks[stat] + 1)
+          applied[stat] = next - ranks[stat]
+          ranks[stat] = next
+        } else {
+          ranks[stat] = Math.max(-6, ranks[stat] - s.battleBondApplied[stat])
+        }
+      }
+      return {
+        battleBondTriggered: v,
+        battleBondApplied: v ? applied : NO_BATTLE_BOND_APPLIED,
+        ranks,
+      }
+    }),
 
     setFlashFireBoosted: (v) => set(s => (
       s.effectiveAbility === FLASH_FIRE

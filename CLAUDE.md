@@ -802,6 +802,16 @@ src/
 #### テスト
 - `BattleSequenceCalc.test.ts` に3件追加（1D primitive `calcCombinedKoProbability` との一致 / `extractDefenderDamageDistribution` / `attackerHp` 指定痛み分け）
 
+### 未リリース: きずなへんげゲッコウガ（2026-12-03）
+
+- **仕様の根拠**: Showdown の `champions` mod で `greninjabond` は使用可（`greninjaash` は Illegal）。`battlebond` は上書きなし＝第 9 世代仕様（技で相手を倒すと A・C・S +1、1 試合 1 回。フォルム変化・みずしゅりけん強化なし）。攻略サイトでは Champions のゲッコウガの特性に きずなへんげ が載っておらず、ゲーム内での裏付けは未確認
+- **データ**: `pokemon.json` に id=10116「ゲッコウガ(きずなへんげ)」（`Greninja-Bond`、特性 きずなへんげ のみ、`megaEvolutionKey: mega-greninja`）。id=658 の特性は げきりゅう／へんげんじざい に変更。`abilities.json` の calcTag は `battle-bond`
+- **メガの共有**: `PokemonRepository` が構築時に「自分の id を `basePokemonId` に持つメガが無く、`megaEvolutionKey` を持つ種族」へ共有メガを登録する（`megaEvolutionKey` をコードが参照するのはここが初めて。現データで該当するのは 10116 のみ）。`resolveDerivedFields` のメガ所属判定も `basePokemonId === pokemonId` から `availableMegas` のキー一致に変更（保存タブ復元時に 10116 のメガ状態が落ちないため）
+- **状態**: `pokemonStore.battleBondTriggered` / `battleBondApplied { atk, spa, spe }` / `setBattleBondTriggered(v)`。ON は A・C・S を `min(6, +1)` し実際に加算できた分を `battleBondApplied` に記録、OFF は記録分だけ引く（+6 で ON → OFF しても元に戻る。間に手動でランクを変えても加算分だけ戻す）。`COMMON_RESET_FIELDS` でリセット、`setAbility` で きずなへんげ 以外にすると OFF 経由で解除、`setMega` / `setMegaForm` では維持。スナップショット（旧データは false）・`swapStores`・`buildLibraryStore`（正規化で false）に伝搬
+- **UI**: `PokemonPanel` で `abilityName === 'きずなへんげ'`（基本特性で判定＝メガシンカ後も表示）のとき攻守両パネルに「きずなへんげ発動（A・C・S +1）」トグル。エンジン変更なし（ランク経由）
+- **制限**: ダメージ進行の時系列に「発動」イベントは無い。加算済みの攻撃は加算時点のランクで固定されるため、「攻撃を加算 → トグル ON → 次の攻撃を加算」の順で表現する
+- テスト: `tests/presentation/battleBond.test.tsx`（14 件）、`data-integrity.test.ts`
+
 ### V4.0.0 追補: 補正段階の 4096 連結化と @smogon/calc クロスチェック（2026-12-02、バージョン据え置きで同日デプロイ）
 
 - **背景**: 威力段階の補正（テクニシャン等）を乱数後の最終ダメージに逐次掛けていたため ±1〜2 ずれる乱数があった。`DamageCalculator.ts` を本編（Showdown / @smogon/calc `gen789`）と同じ段階構造に再構成した。公開 API（`calculateDamage` / `DamageCalcInput` / `DamageResult`）は不変

@@ -26,6 +26,16 @@ for (const m of megaPokemon) {
   megasByBaseId.set(m.basePokemonId, list)
 }
 
+// 別フォルム種族（ゲッコウガ(きずなへんげ) 等）は megaEvolutionKey で既存メガを共有する。
+// メガ側の basePokemonId（ゲッコウガ=658）とは別 id の種族にも同じメガ形態を提供する。
+for (const p of pokemon) {
+  if (!p.megaEvolutionKey || megasByBaseId.has(p.id)) continue
+  const shared = megaPokemon.find(m => m.key === p.megaEvolutionKey)
+  if (!shared) continue
+  megasByBaseId.set(p.id, megasByBaseId.get(shared.basePokemonId) ?? [shared])
+  if (!megaByBaseId.has(p.id)) megaByBaseId.set(p.id, shared)
+}
+
 export const PokemonRepository = {
   getAll(): PokemonRecord[] {
     return pokemon

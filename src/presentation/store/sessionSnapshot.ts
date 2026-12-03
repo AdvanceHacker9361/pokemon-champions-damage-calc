@@ -15,7 +15,7 @@ export type PokemonSnapshot = Pick<PokemonStore,
   | 'isMega' | 'canMega' | 'availableMegas' | 'megaKey' | 'isBlade' | 'isMighty'
   | 'ranks' | 'status' | 'abilityActivated' | 'proteanType' | 'proteanStab'
   | 'moves' | 'movePowers' | 'supremeOverlordBoost' | 'focusEnergyActive' | 'chargeActive' | 'metronomeMultiplier'
-  | 'grounded' | 'glaiveRushVulnerable' | 'flashFireBoosted'
+  | 'grounded' | 'glaiveRushVulnerable' | 'battleBondTriggered' | 'battleBondApplied' | 'flashFireBoosted'
   | 'baseStats' | 'types' | 'weight' | 'effectiveAbility'>
 
 /** ポケモンタブ1件（片側の複数構成を保持するための単位） */
@@ -133,6 +133,13 @@ export function clonePokemonSnapshot(s: PokemonSnapshot): PokemonSnapshot {
     metronomeMultiplier: s.metronomeMultiplier,
     grounded: s.grounded,
     glaiveRushVulnerable: s.glaiveRushVulnerable,
+    // 旧スナップショット（フィールドなし）は未発動として復元する
+    battleBondTriggered: s.battleBondTriggered === true,
+    battleBondApplied: {
+      atk: s.battleBondApplied?.atk ?? 0,
+      spa: s.battleBondApplied?.spa ?? 0,
+      spe: s.battleBondApplied?.spe ?? 0,
+    },
     flashFireBoosted: resolveSnapshotFlashFire(s),
     baseStats: { ...s.baseStats },
     types: [...s.types],

@@ -56,6 +56,8 @@ export function normalizeBuildSnapshot(source: PokemonSnapshot): PokemonSnapshot
     supremeOverlordBoost: 0,
     grounded: false,
     glaiveRushVulnerable: false,
+    battleBondTriggered: false,
+    battleBondApplied: { atk: 0, spa: 0, spe: 0 },
     flashFireBoosted: false,
     isBlade: false,
     isMighty: false,
@@ -188,6 +190,9 @@ function coerceSnapshot(raw: unknown): PokemonSnapshot {
     metronomeMultiplier: asNum(r.metronomeMultiplier, 1, 1, 2),
     grounded: asBool(r.grounded, false),
     glaiveRushVulnerable: asBool(r.glaiveRushVulnerable, false),
+    // 戦闘中の状態: ランクも登録時は 0 に正規化されるため常に未発動
+    battleBondTriggered: false,
+    battleBondApplied: { atk: 0, spa: 0, spe: 0 },
     flashFireBoosted: asBool(r.flashFireBoosted, false),
     baseStats: coerceStats(r.baseStats),
     types: rawTypes.filter((t): t is TypeName => ALL_TYPE_NAMES.some(v => v === t)),

@@ -367,7 +367,7 @@
   {
     "name": "きずなへんげ",
     "nameEn": "Battle Bond",
-    "calcTag": "none"
+    "calcTag": "battle-bond"
   },
   {
     "name": "ビーストブースト",

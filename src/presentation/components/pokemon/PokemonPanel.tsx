@@ -397,6 +397,27 @@ export function PokemonPanel({ store, label, showMoves = false }: PokemonPanelPr
             </div>
           )}
 
+          {/* きずなへんげ発動後（基本特性で判定するためメガシンカ後も表示・攻守どちらでも表示） */}
+          {store.abilityName === 'きずなへんげ' && (
+            <div>
+              <label className="label block mb-1">きずなへんげ</label>
+              <button
+                type="button"
+                onClick={() => store.setBattleBondTriggered(!store.battleBondTriggered)}
+                title="相手を技で倒した後。攻撃・特攻・素早さが 1 段階上昇（1 試合に 1 回）"
+                className={`text-xs px-2 py-0.5 rounded border transition-colors ${
+                  store.battleBondTriggered
+                    ? 'bg-accent-bg text-accent border-accent-border'
+                    : 'text-fg-muted border-edge hover:bg-surface-3'
+                }`}
+              >
+                {store.battleBondTriggered
+                  ? '✓ きずなへんげ発動（A・C・S +1）'
+                  : 'きずなへんげ発動（A・C・S +1）'}
+              </button>
+            </div>
+          )}
+
           {/* バトルスイッチ: シールド/ブレードフォルム切り替え */}
           {store.effectiveAbility === 'バトルスイッチ' && (
             <FormToggle

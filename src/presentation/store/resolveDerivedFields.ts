@@ -40,8 +40,8 @@ export function resolveDerivedFields(
   const availableMegas = PokemonRepository.getMegasByBaseId(s.pokemonId)
   const mega = s.isMega && s.megaKey ? PokemonRepository.getMegaByKey(s.megaKey) : undefined
 
-  // 登録時のメガ形態がデータから消えている / 別種族のキーだった場合は非メガへフォールバック
-  if (mega && mega.basePokemonId === s.pokemonId) {
+  // 登録時のメガ形態がデータから消えている / 別種族のキーだった場合（別フォルム種族が共有するメガは availableMegas で判定）は非メガへフォールバック
+  if (mega && availableMegas.some(m => m.key === mega.key)) {
     return {
       baseStats: { ...mega.baseStats },
       types: [...mega.types],
