@@ -111,7 +111,7 @@
   { "name": "もくたん", "nameEn": "Charcoal", "calcTag": "charcoal" },
   { "name": "しんぴのしずく", "nameEn": "Mystic Water", "calcTag": "mystic-water" },
   { "name": "じしゃく", "nameEn": "Magnet", "calcTag": "magnet" },
-  { "name": "きせきのたね", "nameEn": "Miracle Seed", "calcTag": "miracle-seed" },
+  { "name": "きせきのタネ", "nameEn": "Miracle Seed", "calcTag": "miracle-seed" },
   { "name": "とけないこおり", "nameEn": "Never-Melt Ice", "calcTag": "never-melt-ice" },
   { "name": "くろおび", "nameEn": "Black Belt", "calcTag": "black-belt" },
   { "name": "どくバリ", "nameEn": "Poison Barb", "calcTag": "poison-barb" },
@@ -166,5 +166,5 @@
   { "name": "ドラゴンジュエル", "nameEn": "Dragon Gem", "calcTag": "dragon-gem" },
   { "name": "あくのジュエル", "nameEn": "Dark Gem", "calcTag": "dark-gem" },
   { "name": "はがねのジュエル", "nameEn": "Steel Gem", "calcTag": "steel-gem" },
-  { "name": "フェアリージュエル", "nameEn": "Fairy Gem", "calcTag": "fairy-gem" }
+  { "name": "ようせいジュエル", "nameEn": "Fairy Gem", "calcTag": "fairy-gem" }
 ]

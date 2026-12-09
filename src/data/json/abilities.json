@@ -61,7 +61,7 @@
   },
   {
     "name": "フェアリースキン",
-    "nameEn": "Fairy Skin",
+    "nameEn": "Pixilate",
     "calcTag": "fairy-skin"
   },
   {
@@ -91,7 +91,7 @@
   },
   {
     "name": "ファントムガード",
-    "nameEn": "Phantom Guard",
+    "nameEn": "Shadow Shield",
     "calcTag": "phantom-guard"
   },
   {
@@ -263,11 +263,6 @@
     "name": "すてみ",
     "nameEn": "Reckless",
     "calcTag": "reckless"
-  },
-  {
-    "name": "いのちがけ",
-    "nameEn": "Aftermath",
-    "calcTag": "aftermath"
   },
   {
     "name": "はりきり",
@@ -695,11 +690,6 @@
     "calcTag": "none"
   },
   {
-    "name": "フェアリースキン",
-    "nameEn": "Pixilate",
-    "calcTag": "none"
-  },
-  {
     "name": "プラス",
     "nameEn": "Plus",
     "calcTag": "none"
@@ -792,11 +782,6 @@
   {
     "name": "てんのめぐみ",
     "nameEn": "Serene Grace",
-    "calcTag": "none"
-  },
-  {
-    "name": "ファントムガード",
-    "nameEn": "Shadow Shield",
     "calcTag": "none"
   },
   {
@@ -973,11 +958,6 @@
     "name": "きよめのしお",
     "nameEn": "Purifying Salt",
     "calcTag": "purifying-salt"
-  },
-  {
-    "name": "てつのとげ",
-    "nameEn": "Iron Barbs",
-    "calcTag": "iron-barbs"
   },
   {
     "name": "サーフテール",
@@ -1440,7 +1420,7 @@
     "calcTag": "steelworker"
   },
   {
-    "name": "スクリーンクリーナー",
+    "name": "バリアフリー",
     "nameEn": "Screen Cleaner",
     "calcTag": "screen-cleaner"
   },
@@ -1450,7 +1430,7 @@
     "calcTag": "wandering-spirit"
   },
   {
-    "name": "ミミクリー",
+    "name": "ぎたい",
     "nameEn": "Mimicry",
     "calcTag": "mimicry"
   },

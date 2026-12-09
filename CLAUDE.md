@@ -3,7 +3,7 @@
 ## プロジェクト概要
 
 ポケモンチャンピオンズ向けダメージ計算機（React + TypeScript + Vite）。  
-GitHub Pages でホスティング、PWA 対応。現在バージョン: **4.0.0**
+GitHub Pages でホスティング、PWA 対応。現在バージョン: **4.0.1**
 
 - 本番 URL: `https://advancehacker9361.github.io/pokemon-champions-damage-calc/`
 - リポジトリ: `advancehacker9361/pokemon-champions-damage-calc`
@@ -801,6 +801,15 @@ src/
 
 #### テスト
 - `BattleSequenceCalc.test.ts` に3件追加（1D primitive `calcCombinedKoProbability` との一致 / `extractDefenderDamageDistribution` / `attackerHp` 指定痛み分け）
+
+### V4.0.1: 日本語内部データの公式和名突合（2026-12-09）
+
+- PokeAPI の `*_names.csv`（ja-Hrkt）と性格・特性・技・持ち物・ポケモン全件を英名キーで突合し、不一致を修正
+- **性格**（`natureModifiers.ts` の `NATURE_TABLE` / `natures.json`）: がんじょう → **わんぱく**（Impish, B↑C↓）、旧わんぱく → **のうてんき**（Lax, B↑D↓）
+- **特性**: バリアフリー（旧スクリーンクリーナー）/ ぎたい（旧ミミクリー）/ てつのトゲ（旧てつのとげ、重複統合）。誤エントリ「いのちがけ = Aftermath」を削除。フェアリースキン・ファントムガードの重複を統合（英名 Pixilate / Shadow Shield）
+- **ポケモン**: フレフワン（旧アロマティース）/ バケッチャ（旧カボチャン）。**持ち物**: きせきのタネ / ようせいジュエル（`DamageCalculator` のタイプ強化・ジュエルのマップは旧表記もレガシーキーとして残す）
+- 意図的に据え置き: `Gのちから` / `3ぼんのや`（公式は全角）、メテノ（Showdown の基本種＝コア値）、フォルム名付きの種族名、Champions 独自特性の英名
+- `data-integrity.test.ts` の「公式和名との整合（V4.0.1）」で性格25種の全表・特性名の重複なし・修正名をピン留め
 
 ### V4.0.0 追補: きずなへんげゲッコウガ（2026-12-03、バージョン据え置きでデプロイ）
 
