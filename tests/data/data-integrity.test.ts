@@ -13,6 +13,8 @@ import megaData from '@/data/json/pokemon-mega.json'
 import movesData from '@/data/json/moves.json'
 import abilitiesData from '@/data/json/abilities.json'
 import itemsData from '@/data/json/items.json'
+import naturesData from '@/data/json/natures.json'
+import { NATURE_TABLE, getNatureModifier } from '@/domain/constants/natureModifiers'
 import type { PokemonRecord, MegaPokemonRecord, MoveRecord, AbilityRecord, ItemRecord } from '@/data/schemas/types'
 
 const pokemon = pokemonData as PokemonRecord[]
@@ -1115,5 +1117,76 @@ describe('Reg.M-D data', () => {
     // Champions で使用不可の ゲッコウガ(ＡＳＨ) は収録しない
     expect(pokemon.some(p => p.nameEn === 'Greninja-Ash')).toBe(false)
     expect(abilities.find(a => a.name === 'きずなへんげ')?.calcTag).toBe('battle-bond')
+  })
+})
+
+// ────────────────────────────────────────────────
+// 日本語名の正規化（公式和名との突合で見つかった誤りのピン留め）
+// ────────────────────────────────────────────────
+describe('公式和名との整合（V4.0.1）', () => {
+  // [和名, 英名, 上昇, 下降]
+  const CANONICAL_NATURES: [string, string, string | null, string | null][] = [
+    ['がんばりや', 'Hardy', null, null], ['さみしがり', 'Lonely', 'atk', 'def'],
+    ['ゆうかん', 'Brave', 'atk', 'spe'], ['いじっぱり', 'Adamant', 'atk', 'spa'],
+    ['やんちゃ', 'Naughty', 'atk', 'spd'], ['ずぶとい', 'Bold', 'def', 'atk'],
+    ['すなお', 'Docile', null, null], ['のんき', 'Relaxed', 'def', 'spe'],
+    ['わんぱく', 'Impish', 'def', 'spa'], ['のうてんき', 'Lax', 'def', 'spd'],
+    ['おくびょう', 'Timid', 'spe', 'atk'], ['せっかち', 'Hasty', 'spe', 'def'],
+    ['まじめ', 'Serious', null, null], ['ようき', 'Jolly', 'spe', 'spa'],
+    ['むじゃき', 'Naive', 'spe', 'spd'], ['ひかえめ', 'Modest', 'spa', 'atk'],
+    ['おっとり', 'Mild', 'spa', 'def'], ['れいせい', 'Quiet', 'spa', 'spe'],
+    ['てれや', 'Bashful', null, null], ['うっかりや', 'Rash', 'spa', 'spd'],
+    ['おだやか', 'Calm', 'spd', 'atk'], ['おとなしい', 'Gentle', 'spd', 'def'],
+    ['なまいき', 'Sassy', 'spd', 'spe'], ['しんちょう', 'Careful', 'spd', 'spa'],
+    ['きまぐれ', 'Quirky', null, null],
+  ]
+
+  it('性格25種の和名・英名・上昇/下降が NATURE_TABLE と natures.json の両方で正しい', () => {
+    expect(Object.keys(NATURE_TABLE)).toHaveLength(25)
+    const json = naturesData as { name: string; nameEn: string; up: string | null; down: string | null }[]
+    expect(json).toHaveLength(25)
+    for (const [name, nameEn, up, down] of CANONICAL_NATURES) {
+      expect(NATURE_TABLE[name], name).toEqual({ name, nameEn, up, down })
+      expect(json.find(n => n.name === name), name).toEqual({ name, nameEn, up, down })
+    }
+    // 「がんじょう」は特性（Sturdy）であり性格ではない
+    expect(NATURE_TABLE['がんじょう']).toBeUndefined()
+    expect(getNatureModifier('わんぱく', 'def')).toBe(1.1)
+    expect(getNatureModifier('わんぱく', 'spa')).toBe(0.9)
+    expect(getNatureModifier('のうてんき', 'spd')).toBe(0.9)
+  })
+
+  it('特性の和名・英名が重複しない', () => {
+    const names = abilities.map(a => a.name)
+    const ens = abilities.map(a => a.nameEn)
+    expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([])
+    expect(ens.filter((n, i) => ens.indexOf(n) !== i)).toEqual([])
+  })
+
+  it('誤っていた特性名が公式和名に直っている', () => {
+    const byEn = (en: string) => abilities.find(a => a.nameEn === en)?.name
+    expect(byEn('Aftermath')).toBe('ゆうばく')
+    expect(byEn('Anger Point')).toBe('いかりのつぼ')
+    expect(byEn('Iron Barbs')).toBe('てつのトゲ')
+    expect(byEn('Screen Cleaner')).toBe('バリアフリー')
+    expect(byEn('Mimicry')).toBe('ぎたい')
+    expect(byEn('Pixilate')).toBe('フェアリースキン')
+    expect(byEn('Shadow Shield')).toBe('ファントムガード')
+    const used = new Set([...pokemon.flatMap(p => p.abilities), ...mega.map(m => m.ability)])
+    for (const wrong of ['いのちがけ', 'いかりのツボ', 'てつのとげ', 'スクリーンクリーナー', 'ミミクリー', 'サージサーファー', 'みえないこぶし']) {
+      expect(abilities.some(a => a.name === wrong), wrong).toBe(false)
+      expect(used.has(wrong), wrong).toBe(false)
+    }
+    // ポケモンが持つ特性はすべて abilities.json に登録されている
+    const known = new Set(abilities.map(a => a.name))
+    expect([...used].filter(a => !known.has(a))).toEqual([])
+  })
+
+  it('誤っていたポケモン名・持ち物名が公式和名に直っている', () => {
+    expect(pokemon.find(p => p.nameEn === 'Aromatisse')?.name).toBe('フレフワン')
+    expect(pokemon.find(p => p.nameEn === 'Pumpkaboo')?.name).toBe('バケッチャ')
+    expect(pokemon.find(p => p.nameEn === 'Okidogi')?.weight).toBe(92.2)
+    expect(items.find(i => i.nameEn === 'Miracle Seed')?.name).toBe('きせきのタネ')
+    expect(items.find(i => i.nameEn === 'Fairy Gem')?.name).toBe('ようせいジュエル')
   })
 })
