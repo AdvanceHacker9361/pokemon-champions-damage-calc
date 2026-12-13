@@ -131,6 +131,15 @@ export function PokemonPanel({ store, label, showMoves = false }: PokemonPanelPr
   const showChargeToggle =
     label === '攻撃側' &&
     (hasMove(CHARGE_MOVE) || CHARGE_GRANTING_ABILITIES.has(store.effectiveAbility))
+  // タイプ消失トグル: 該当タイプを持っている、または既に消失中のときだけ出す
+  const typeLossToggles = ([
+    { key: 'roostActive', type: 'ひこう', label: 'はねやすめ中（ひこう消失）',
+      title: 'そのターンの終わりまで ひこう タイプを失い、じめん技が当たる（ひこう単タイプは ノーマル になる）' },
+    { key: 'burnedUp', type: 'ほのお', label: 'もえつきる後（ほのお消失）',
+      title: '交代するまで ほのお タイプを失う（単タイプはタイプなし）。メガシンカで元に戻る' },
+    { key: 'doubleShocked', type: 'でんき', label: 'でんこうそうげき後（でんき消失）',
+      title: '交代するまで でんき タイプを失う（単タイプはタイプなし）。メガシンカで元に戻る' },
+  ] as const).filter(t => store.pokemonId != null && (store[t.key] || store.types.includes(t.type)))
   // 手段がなくなったら（技を外した・特性を変えた）状態も解除し、隠れたまま補正が残らないようにする
   useEffect(() => {
     if (label !== '攻撃側') return
@@ -334,6 +343,33 @@ export function PokemonPanel({ store, label, showMoves = false }: PokemonPanelPr
                 <p className="text-[11px] text-fg-subtle mt-0.5">じめん技が当たるようになる</p>
               </div>
             )}
+
+          {/* タイプ消失（はねやすめ・もえつきる・でんこうそうげき）: 該当タイプを持つ（または消失中の）ときだけ表示 */}
+          {typeLossToggles.length > 0 && (
+            <div>
+              <label className="label block mb-1">タイプ変化</label>
+              <div className="flex flex-wrap gap-1.5">
+                {typeLossToggles.map(t => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => store.setTypeLoss(t.key, !store[t.key])}
+                    title={t.title}
+                    className={`text-xs px-2 py-0.5 rounded border transition-colors ${
+                      store[t.key]
+                        ? 'bg-accent-bg text-accent border-accent-border'
+                        : 'text-fg-muted border-edge hover:bg-surface-3'
+                    }`}
+                  >
+                    {store[t.key] ? `✓ ${t.label}` : t.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-fg-subtle mt-0.5">
+                技の効果で自分のタイプを失った状態（相性・タイプ一致・接地に反映）
+              </p>
+            </div>
+          )}
 
           {/* きあいだめ + じゅうでん（攻撃側のみ。技または特性で状態を得られるときだけ表示） */}
           {label === '攻撃側' && (showFocusEnergyToggle || showChargeToggle) && (

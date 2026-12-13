@@ -2,6 +2,7 @@ import type { BaseStats, TypeName } from '@/domain/models/Pokemon'
 import type { MegaPokemonRecord } from '@/data/schemas/types'
 import { PokemonRepository } from '@/data/repositories/PokemonRepository'
 import type { PokemonSnapshot } from './sessionSnapshot'
+import { applyTypeLoss } from '@/domain/calculators/TypeLoss'
 
 export interface DerivedFields {
   baseStats: BaseStats
@@ -27,6 +28,7 @@ export interface ResolveDerivedFieldsOptions {
 /**
  * baseStats / types / weight / メガ関連をリポジトリから再解決する。
  * 保存済みスナップショットの陳腐化と、ブレード/マイティによる種族値上書きを打ち消す。
+ * types には はねやすめ / もえつきる / でんこうそうげき によるタイプ消失（`applyTypeLoss`）を適用済み。
  * 解決できない（未選択・データから消えた種族）場合は null を返し、呼び出し側で元値を維持する。
  */
 export function resolveDerivedFields(
@@ -44,7 +46,7 @@ export function resolveDerivedFields(
   if (mega && availableMegas.some(m => m.key === mega.key)) {
     return {
       baseStats: { ...mega.baseStats },
-      types: [...mega.types],
+      types: applyTypeLoss([...mega.types] as TypeName[], s),
       weight: mega.weight !== undefined ? mega.weight : record.weight,
       effectiveAbility: mega.ability,
       canMega: availableMegas.length > 0,
@@ -58,7 +60,7 @@ export function resolveDerivedFields(
 
   return {
     baseStats: keepForm ? { ...s.baseStats } : { ...record.baseStats },
-    types: [...record.types],
+    types: applyTypeLoss([...record.types] as TypeName[], s),
     weight: record.weight,
     effectiveAbility: s.abilityName,
     canMega: availableMegas.length > 0,

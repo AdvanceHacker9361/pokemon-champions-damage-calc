@@ -8,6 +8,8 @@ import { SP_MAX_TOTAL } from '@/domain/constants/spLimits'
 import type { BaseStats } from '@/domain/models/Pokemon'
 import type { MegaPokemonRecord } from '@/data/schemas/types'
 import { PokemonRepository } from '@/data/repositories/PokemonRepository'
+import { applyTypeLoss } from '@/domain/calculators/TypeLoss'
+import { resolveDerivedFields } from './resolveDerivedFields'
 import type { StatNatures } from '@/application/usecases/CalculateStatsUseCase'
 
 /** 性格倍率 3択 */
@@ -91,6 +93,12 @@ export interface PokemonStore {
    * 次に自分が動くまで、受けるダメージが2倍になり相手の攻撃は必中になる。
    */
   glaiveRushVulnerable: boolean
+  /** はねやすめ使用中: そのターンの終わりまで ひこう タイプを失う（接地扱い） */
+  roostActive: boolean
+  /** もえつきる使用後: 交代するまで ほのお タイプを失う（メガシンカで元に戻る） */
+  burnedUp: boolean
+  /** でんこうそうげき使用後: 交代するまで でんき タイプを失う（メガシンカで元に戻る） */
+  doubleShocked: boolean
   /**
    * きずなへんげ発動後の状態（相手を技で倒した後、A・C・S が 1 段階上昇。1 試合に 1 回）。
    * ON/OFF は ranks の atk/spa/spe を ±1 する（battleBondApplied に実際に加算した分を記録）
@@ -135,6 +143,8 @@ export interface PokemonStore {
   setMetronomeMultiplier: (v: number) => void
   setGrounded: (v: boolean) => void
   setGlaiveRushVulnerable: (v: boolean) => void
+  /** はねやすめ / もえつきる / でんこうそうげき によるタイプ消失の切替（types を再計算する） */
+  setTypeLoss: (key: 'roostActive' | 'burnedUp' | 'doubleShocked', v: boolean) => void
   setBattleBondTriggered: (v: boolean) => void
   setFlashFireBoosted: (v: boolean) => void
   reset: () => void
@@ -162,6 +172,9 @@ const COMMON_RESET_FIELDS = {
   focusEnergyActive: false,
   chargeActive: false,
   glaiveRushVulnerable: false,
+  roostActive: false,
+  burnedUp: false,
+  doubleShocked: false,
   battleBondTriggered: false,
   battleBondApplied: NO_BATTLE_BOND_APPLIED,
   flashFireBoosted: false,
@@ -194,6 +207,9 @@ function createPokemonStore() {
     metronomeMultiplier: 1,
     grounded: false,
     glaiveRushVulnerable: false,
+    roostActive: false,
+    burnedUp: false,
+    doubleShocked: false,
     battleBondTriggered: false,
     battleBondApplied: NO_BATTLE_BOND_APPLIED,
     flashFireBoosted: false,
@@ -305,7 +321,7 @@ function createPokemonStore() {
     })),
 
     setMega: (enable) => {
-      const { pokemonId, canMega, abilityName, availableMegas, flashFireBoosted } = get()
+      const { pokemonId, canMega, abilityName, availableMegas, flashFireBoosted, roostActive } = get()
       if (!canMega || !pokemonId) return
 
       if (enable) {
@@ -316,7 +332,10 @@ function createPokemonStore() {
           isMega: true,
           megaKey: mega.key,
           baseStats: mega.baseStats as BaseStats,
-          types: mega.types as TypeName[],
+          // フォルムチェンジでタイプは元に戻る（もえつきる・でんこうそうげきの消失を解除）。はねやすめ中は維持
+          burnedUp: false,
+          doubleShocked: false,
+          types: applyTypeLoss(mega.types as TypeName[], { roostActive }),
           effectiveAbility: mega.ability,
           abilityActivated: abilityActivatedFor(mega.ability, flashFireBoosted),
           weight: mega.weight !== undefined ? mega.weight : (base?.weight ?? 0),
@@ -328,7 +347,9 @@ function createPokemonStore() {
           isMega: false,
           megaKey: null,
           baseStats: base.baseStats as BaseStats,
-          types: base.types as TypeName[],
+          burnedUp: false,
+          doubleShocked: false,
+          types: applyTypeLoss(base.types as TypeName[], { roostActive }),
           effectiveAbility: abilityName,
           abilityActivated: abilityActivatedFor(abilityName, flashFireBoosted),
           weight: base.weight,
@@ -337,7 +358,7 @@ function createPokemonStore() {
     },
 
     setMegaForm: (key) => {
-      const { pokemonId, isMega, availableMegas, flashFireBoosted } = get()
+      const { pokemonId, isMega, availableMegas, flashFireBoosted, roostActive } = get()
       if (!pokemonId || !isMega) return
       const mega = availableMegas.find(m => m.key === key)
       if (!mega) return
@@ -345,7 +366,9 @@ function createPokemonStore() {
       set({
         megaKey: mega.key,
         baseStats: mega.baseStats as BaseStats,
-        types: mega.types as TypeName[],
+        burnedUp: false,
+        doubleShocked: false,
+        types: applyTypeLoss(mega.types as TypeName[], { roostActive }),
         effectiveAbility: mega.ability,
         abilityActivated: abilityActivatedFor(mega.ability, flashFireBoosted),
         weight: mega.weight !== undefined ? mega.weight : (base?.weight ?? 0),
@@ -435,6 +458,13 @@ function createPokemonStore() {
     setGrounded: (v) => set({ grounded: v }),
 
     setGlaiveRushVulnerable: (v) => set({ glaiveRushVulnerable: v }),
+
+    setTypeLoss: (key, v) => set(s => {
+      if (s[key] === v) return {}
+      // 本来のタイプをリポジトリから引き直し、消失フラグを適用し直す
+      const derived = resolveDerivedFields({ ...s, [key]: v })
+      return { [key]: v, types: derived ? derived.types : s.types }
+    }),
 
     // ON: A/C/S を +1（+6 は据え置き）し実加算分を記録 / OFF: 記録した分だけ戻す。
     // 手動でランクを変えた後でも、加算した分だけを引くので ON→OFF は他の変更を壊さない

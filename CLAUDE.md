@@ -3,7 +3,7 @@
 ## プロジェクト概要
 
 ポケモンチャンピオンズ向けダメージ計算機（React + TypeScript + Vite）。  
-GitHub Pages でホスティング、PWA 対応。現在バージョン: **4.0.1**
+GitHub Pages でホスティング、PWA 対応。現在バージョン: **4.1.0**
 
 - 本番 URL: `https://advancehacker9361.github.io/pokemon-champions-damage-calc/`
 - リポジトリ: `advancehacker9361/pokemon-champions-damage-calc`
@@ -802,6 +802,16 @@ src/
 #### テスト
 - `BattleSequenceCalc.test.ts` に3件追加（1D primitive `calcCombinedKoProbability` との一致 / `extractDefenderDamageDistribution` / `attackerHp` 指定痛み分け）
 
+### V4.1.0: 技によるタイプ消失（はねやすめ・もえつきる・でんこうそうげき）（2026-12-13）
+
+- **ドメイン** `src/domain/calculators/TypeLoss.ts`: `applyTypeLoss(types, { roostActive, burnedUp, doubleShocked })`（Showdown `setType` / `roost.onType` / `getTypes` 準拠）。もえつきる・でんこうそうげき は該当タイプを取り除く（単タイプは空配列＝タイプなし）。はねやすめ は ひこう を取り除き、ひこう単は ノーマル（先に「タイプなし」枠があれば ノーマル にならない）。変化がなければ同一参照を返す。`TYPE_LOSS_MOVES`（技名 → フラグ）
+- **方式**: ストアの `types` を「消失適用済みの実効タイプ」として保つ（計算エンジン・ユースケースは無変更。接地判定・相性・タイプ一致・常時効果・バッジがすべて追従）。`pokemonStore.roostActive / burnedUp / doubleShocked` と `setTypeLoss(key, v)`（`resolveDerivedFields` で本来のタイプを引き直して再適用）。`resolveDerivedFields` 自体が `applyTypeLoss` を適用するため、タブ復元・ポケモンタブ切替でも状態が保たれる
+- リセット: `COMMON_RESET_FIELDS`（ポケモン変更）。`setMega` / `setMegaForm` は `burnedUp` / `doubleShocked` を解除（フォルムチェンジでタイプが戻る）し、`roostActive` は維持。スナップショット（旧データは false）・`swapStores`・`buildLibraryStore`（正規化で false）に伝搬
+- **UI**: `PokemonPanel` の「タイプ変化」行（攻守両方。該当タイプを持つか消失中のときだけ各ボタンを表示）
+- **ダメージ進行** `useBattleSequence`: `afterTypeLossMove` が attack（`moveName`）後の `seqAttacker`、incoming 後の `seqDefender` から該当タイプを除く。`toBaseBattleState` はストアの 3 フラグ、`toMegaBattleState` は `roostActive` のみ適用（メガシンカで元に戻る）
+- 制限: 加算済みの与ダメは加算時のタイプで固定。はねやすめ の「そのターンだけ」の自動管理はなし（トグルで手動）。テラスタルは対象外
+- テスト: `tests/domain/TypeLoss.test.ts`（13 件）、`tests/presentation/typeLossSequence.test.tsx`（2 件）
+
 ### V4.0.1: 日本語内部データの公式和名突合（2026-12-09）
 
 - PokeAPI の `*_names.csv`（ja-Hrkt）と性格・特性・技・持ち物・ポケモン全件を英名キーで突合し、不一致を修正
@@ -1455,6 +1465,7 @@ type ProgressionEvent =
 | `src/domain/calculators/SpecialMoveCalc.ts` | 特殊技の威力解決（体重依存・ジャイロボール・ヘビーボンバー等） |
 | `src/data/json/pokemon-mega.json` | メガポケモンデータ（`weight` フィールド含む全 91 件。Z形態は basePokemonId を共有） |
 | `src/domain/calculators/ShellSideArm.ts` | シェルアームズの物理/特殊解決（`resolveShellSideArmCategory` / `resolveShellSideArm`）。ユースケース層 `prepareMoveForCalculation` から 1 回だけ呼ぶ（V4.0.0） |
+| `src/domain/calculators/TypeLoss.ts` | 技によるタイプ消失（はねやすめ・もえつきる・でんこうそうげき）の実効タイプ解決。`applyTypeLoss` / `TYPE_LOSS_MOVES`（V4.1.0） |
 | `src/domain/calculators/SubstituteBypass.ts` | みがわり貫通（すりぬけ・すじがねいり・音技）と壁無視（すりぬけ）の判定。結果行バッジとエンジンの壁補正で共有（V4.0.0） |
 | `src/presentation/components/results/SubstituteGhostRow.tsx` / `substituteGhostText.ts` | みがわりの作成・被弾・破壊・貫通を示す読み取り専用ゴースト行と文言ヘルパー（V4.0.0） |
 | `scripts/check-regulation-roster.mjs` | 新レギュレーションの名簿と Showdown データから未収録ポケモン/メガ/持ち物/技と習得技の収録漏れを洗い出す（V4.0.0） |
