@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { applyTypeLoss, TYPE_LOSS_MOVES } from '@/domain/calculators/TypeLoss'
 import {
   useAttackerStore, useDefenderStore, abilityActivatedFor, isFlashFireCarried, type PokemonStore,
 } from '@/presentation/store/pokemonStore'
@@ -169,13 +170,22 @@ function toBattleState(s: PokemonStore): PokemonBattleState {
   }
 }
 
+/** もえつきる・でんこうそうげき の使用後、使用者から該当タイプを取り除いた状態を返す */
+function afterTypeLossMove(state: PokemonBattleState, moveName: string | undefined): PokemonBattleState {
+  const key = moveName ? TYPE_LOSS_MOVES[moveName] : undefined
+  if (!key) return state
+  const types = applyTypeLoss(state.types, { [key]: true })
+  return types === state.types ? state : { ...state, types }
+}
+
 function toBaseBattleState(s: PokemonStore): PokemonBattleState {
   const base = s.pokemonId != null ? PokemonRepository.findById(s.pokemonId) : undefined
   if (!base) return toBattleState(s)
   return {
     ...toBattleState(s),
     baseStats: base.baseStats as BaseStats,
-    types: base.types as TypeName[],
+    // パネルのタイプ消失トグルは時系列の初期状態として扱う
+    types: applyTypeLoss(base.types as TypeName[], s),
     abilityName: s.abilityName,
     weight: base.weight,
     // もらいびの「ほのお威力アップ状態」は時系列全体の初期状態: メガシンカ前は特性もらいび＋条件ON の従来経路
@@ -191,7 +201,8 @@ function toMegaBattleState(s: PokemonStore, megaKey: string): PokemonBattleState
   return {
     ...toBattleState(s),
     baseStats: mega.baseStats as BaseStats,
-    types: mega.types as TypeName[],
+    // メガシンカ（フォルムチェンジ）で もえつきる・でんこうそうげき のタイプ消失は元に戻る
+    types: applyTypeLoss(mega.types as TypeName[], { roostActive: s.roostActive }),
     abilityName: mega.ability,
     weight: mega.weight !== undefined ? mega.weight : (base?.weight ?? s.weight),
     abilityActivated: abilityActivatedFor(mega.ability, s.flashFireBoosted),
@@ -415,6 +426,8 @@ export function useBattleSequence(): BattleSequenceComputed {
             pushAuto(passiveSchedule.perAttackByTurn[turn], autoSeq++)
             pushAuto(turnEndItemsAfter(passiveSchedule, ev.id, turn), autoSeq++)
           })
+          // もえつきる・でんこうそうげき: 使用後は攻撃側がそのタイプを失う（以降の被ダメ計算に反映）
+          seqAttacker = afterTypeLossMove(seqAttacker, ev.moveName)
           break
         }
         case 'painSplit': {
@@ -454,6 +467,8 @@ export function useBattleSequence(): BattleSequenceComputed {
             ...(bypass.bypass ? { bypassSubstitute: true } : {}),
           }, label)
           resolved.push({ event: ev, label, glaiveRushDoubled: incomingDoubled })
+          // 防御側が もえつきる・でんこうそうげき を使った後は、防御側の以降の技でタイプ一致が消える
+          seqDefender = afterTypeLossMove(seqDefender, ev.moveName)
           break
         }
         case 'setupTurn': {

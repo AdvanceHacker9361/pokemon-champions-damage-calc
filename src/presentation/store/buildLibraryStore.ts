@@ -56,6 +56,9 @@ export function normalizeBuildSnapshot(source: PokemonSnapshot): PokemonSnapshot
     supremeOverlordBoost: 0,
     grounded: false,
     glaiveRushVulnerable: false,
+    roostActive: false,
+    burnedUp: false,
+    doubleShocked: false,
     battleBondTriggered: false,
     battleBondApplied: { atk: 0, spa: 0, spe: 0 },
     flashFireBoosted: false,
@@ -190,6 +193,10 @@ function coerceSnapshot(raw: unknown): PokemonSnapshot {
     metronomeMultiplier: asNum(r.metronomeMultiplier, 1, 1, 2),
     grounded: asBool(r.grounded, false),
     glaiveRushVulnerable: asBool(r.glaiveRushVulnerable, false),
+    // 戦闘中の状態: 登録個体には持ち越さない
+    roostActive: false,
+    burnedUp: false,
+    doubleShocked: false,
     // 戦闘中の状態: ランクも登録時は 0 に正規化されるため常に未発動
     battleBondTriggered: false,
     battleBondApplied: { atk: 0, spa: 0, spe: 0 },
