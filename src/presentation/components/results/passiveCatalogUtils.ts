@@ -48,6 +48,27 @@ export function resolveForSide(
   })
 }
 
+const ROUNDING_TEXT: Record<string, string> = {
+  floor: '切り捨て',
+  round: '四捨五入',
+  roundHalfDown: '五捨五超入',
+  ceil: '切り上げ',
+}
+
+/** 行に常時表示する丸め・累進の注記（ツールチップに隠さない）。固定値は null */
+export function amountNoteText(amount: PassiveAmount): string | null {
+  switch (amount.type) {
+    case 'ratio':
+      return `${ROUNDING_TEXT[amount.rounding] ?? amount.rounding}・最低1`
+    case 'toxic':
+      return 'k回目は k/16・切り捨て（上限15/16）'
+    case 'stealthRock':
+      return '1/8 × いわ相性・切り捨て'
+    default:
+      return null
+  }
+}
+
 /** 「−12/回」「+11/回」「防−22 → 攻+22」などの 1 適用あたりプレビュー */
 export function amountPreviewText(
   amount: PassiveAmount,

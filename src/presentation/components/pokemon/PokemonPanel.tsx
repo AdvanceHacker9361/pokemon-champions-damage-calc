@@ -177,7 +177,7 @@ export function PokemonPanel({ store, label, showMoves = false }: PokemonPanelPr
       {/* ヘッダー */}
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-xs font-medium text-fg-muted flex-shrink-0">{label}</h2>
-        <div className="flex items-center gap-1.5 flex-shrink-0">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
           {store.pokemonId && (
             <>
               {store.types.map(t => <TypeBadge key={t} type={t as TypeName} />)}

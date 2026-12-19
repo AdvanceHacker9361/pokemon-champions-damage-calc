@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useFieldStore } from '@/presentation/store/fieldStore'
 import type { Weather, TerrainField } from '@/domain/models/Pokemon'
 
@@ -17,123 +18,173 @@ const TERRAINS: { value: TerrainField; label: string }[] = [
   { value: 'ミスト',  label: 'ミスト' },
 ]
 
+const btnBase = 'h-8 sm:h-7 rounded border px-2 text-xs transition-colors'
+const btnOn = 'border-accent-border bg-accent-bg font-medium text-accent'
+const btnOff = 'border-edge text-fg-muted hover:border-accent-border hover:text-accent'
+
+function GroupLabel({ children }: { children: string }) {
+  return <div className="mb-1 text-[11px] font-semibold text-fg-muted">{children}</div>
+}
+
 export function FieldStateBar() {
   const field = useFieldStore()
-  const activeCount = [
-    field.weather,
-    field.terrain,
-    field.isReflect,
-    field.isLightScreen,
-    field.isAuroraVeil,
-    field.isGravity,
-    field.isTrickRoom,
-  ].filter(Boolean).length
+  const [expanded, setExpanded] = useState(false)
+
+  const toggles = [
+    { key: 'isReflect', label: 'リフレクター', value: field.isReflect, set: field.setReflect },
+    { key: 'isLightScreen', label: 'ひかりのかべ', value: field.isLightScreen, set: field.setLightScreen },
+    { key: 'isAuroraVeil', label: 'オーロラベール', value: field.isAuroraVeil, set: field.setAuroraVeil },
+  ]
+  const rooms = [
+    {
+      key: 'isGravity', label: 'じゅうりょく', value: field.isGravity, set: field.setGravity,
+      hint: '命中率5/3倍 + 全ポケモン接地（ひこう/ふゆうにじめん技が当たる）',
+    },
+    {
+      key: 'isTrickRoom', label: 'トリックルーム', value: field.isTrickRoom, set: field.setTrickRoom,
+      hint: '素早さ順が逆転する場の状態',
+    },
+  ]
+
+  // 有効な項目（チップ表示用）。clear は各項目の解除操作
+  const activeChips: { key: string; label: string; clear: () => void }[] = []
+  if (field.weather) activeChips.push({ key: 'weather', label: field.weather, clear: () => field.setWeather(null) })
+  if (field.terrain) activeChips.push({ key: 'terrain', label: `${field.terrain}フィールド`, clear: () => field.setTerrain(null) })
+  for (const t of [...toggles, ...rooms]) {
+    if (t.value) activeChips.push({ key: t.key, label: t.label, clear: () => t.set(false) })
+  }
+  const activeCount = activeChips.length
+
+  function clearAll() {
+    field.setWeather(null)
+    field.setTerrain(null)
+    ;[...toggles, ...rooms].forEach(t => t.set(false))
+  }
 
   return (
-    <div className="panel">
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-semibold text-fg">フィールド条件</h2>
-          <p className="text-xs text-fg-muted">天候・フィールド・壁・場の効果をまとめて設定</p>
+    <section aria-label="場の状態" className="rounded-lg border border-edge bg-surface-1 px-3 py-1.5">
+      <div className="flex min-h-[2rem] flex-wrap items-center gap-x-2 gap-y-1">
+        <h2 className="shrink-0 text-xs font-semibold text-fg-muted">場の状態</h2>
+
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+          {activeCount === 0 ? (
+            <span className="text-xs text-fg-muted">指定なし</span>
+          ) : (
+            activeChips.map(chip => (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={chip.clear}
+                aria-label={`${chip.label}を解除`}
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-accent-border bg-accent-bg pl-2.5 pr-2 text-xs font-medium text-accent transition-colors hover:bg-surface-3"
+              >
+                <span>{chip.label}</span>
+                <span aria-hidden="true">×</span>
+              </button>
+            ))
+          )}
         </div>
-        <span className={`shrink-0 rounded px-2 py-0.5 text-xs font-medium ${
-          activeCount > 0 ? 'bg-accent-bg text-accent' : 'bg-surface-3 text-fg-muted'
-        }`}>
-          {activeCount > 0 ? `${activeCount}件 有効` : '条件なし'}
-        </span>
+
+        {activeCount > 0 && (
+          <span className="count-pill shrink-0" aria-label={`有効な場の効果 ${activeCount}件`}>{activeCount}件</span>
+        )}
+        <button
+          type="button"
+          onClick={() => setExpanded(v => !v)}
+          aria-expanded={expanded}
+          aria-controls="field-state-controls"
+          className="h-8 shrink-0 rounded bg-surface-3 px-2.5 text-xs text-fg-muted transition-colors hover:text-fg sm:h-7"
+        >
+          {expanded ? '閉じる ▴' : '設定を開く ▾'}
+        </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-sm">
-        {/* 天候 */}
-        <div className="flex items-center gap-1.5">
-          <span className="label">天候:</span>
-          {WEATHERS.map(w => (
-            <button
-              key={String(w.value)}
-              type="button"
-              onClick={() => field.setWeather(w.value)}
-              className={`text-xs px-2 py-0.5 rounded transition-colors ${
-                field.weather === w.value
-                  ? 'bg-accent-bg text-accent font-medium'
-                  : 'text-fg-muted hover:text-fg'
-              }`}
-            >
-              {w.label}
-            </button>
-          ))}
-        </div>
+      {expanded && (
+        <div id="field-state-controls" className="mt-2 border-t border-edge pt-2">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4">
+            <div>
+              <GroupLabel>天候</GroupLabel>
+              <div className="flex flex-wrap gap-1">
+                {WEATHERS.map(w => (
+                  <button
+                    key={String(w.value)}
+                    type="button"
+                    onClick={() => field.setWeather(w.value)}
+                    aria-pressed={field.weather === w.value}
+                    className={`${btnBase} ${field.weather === w.value ? btnOn : btnOff}`}
+                  >
+                    {w.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        {/* フィールド */}
-        <div className="flex items-center gap-1.5">
-          <span className="label">フィールド:</span>
-          {TERRAINS.map(t => (
-            <button
-              key={String(t.value)}
-              type="button"
-              onClick={() => field.setTerrain(t.value)}
-              className={`text-xs px-2 py-0.5 rounded transition-colors ${
-                field.terrain === t.value
-                  ? 'bg-accent-bg text-accent font-medium'
-                  : 'text-fg-muted hover:text-fg'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+            <div>
+              <GroupLabel>フィールド</GroupLabel>
+              <div className="flex flex-wrap gap-1">
+                {TERRAINS.map(t => (
+                  <button
+                    key={String(t.value)}
+                    type="button"
+                    onClick={() => field.setTerrain(t.value)}
+                    aria-pressed={field.terrain === t.value}
+                    className={`${btnBase} ${field.terrain === t.value ? btnOn : btnOff}`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        {/* 壁 */}
-        <div className="flex items-center gap-1.5">
-          <span className="label">壁:</span>
-          {[
-            { key: 'isReflect', label: 'リフレクター', setter: field.setReflect, value: field.isReflect },
-            { key: 'isLightScreen', label: 'ひかりのかべ', setter: field.setLightScreen, value: field.isLightScreen },
-            { key: 'isAuroraVeil', label: 'オーロラベール', setter: field.setAuroraVeil, value: field.isAuroraVeil },
-          ].map(({ key, label, setter, value }) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setter(!value)}
-              className={`text-xs px-2 py-0.5 rounded border transition-colors ${
-                value
-                  ? 'bg-accent-bg border-accent-border text-accent font-medium'
-                  : 'border-edge text-fg-muted hover:border-accent-border hover:text-accent'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+            <div>
+              <GroupLabel>壁</GroupLabel>
+              <div className="flex flex-wrap gap-1">
+                {toggles.map(({ key, label, set, value }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => set(!value)}
+                    aria-pressed={value}
+                    className={`${btnBase} ${value ? btnOn : btnOff}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        {/* 場 */}
-        <div className="flex items-center gap-1.5">
-          <span className="label">場:</span>
-          <button
-            type="button"
-            onClick={() => field.setGravity(!field.isGravity)}
-            title="命中率5/3倍 + 全ポケモン接地（ひこう/ふゆうにじめん技が当たる）"
-            className={`text-xs px-2 py-0.5 rounded border transition-colors ${
-              field.isGravity
-                ? 'bg-accent-bg border-accent-border text-accent font-medium'
-                : 'border-edge text-fg-muted hover:border-accent-border hover:text-accent'
-            }`}
-          >
-            じゅうりょく
-          </button>
-          <button
-            type="button"
-            onClick={() => field.setTrickRoom(!field.isTrickRoom)}
-            title="素早さ順が逆転する場の状態"
-            className={`text-xs px-2 py-0.5 rounded border transition-colors ${
-              field.isTrickRoom
-                ? 'bg-accent-bg border-accent-border text-accent font-medium'
-                : 'border-edge text-fg-muted hover:border-accent-border hover:text-accent'
-            }`}
-          >
-            トリックルーム
-          </button>
+            <div>
+              <GroupLabel>場</GroupLabel>
+              <div className="flex flex-wrap gap-1">
+                {rooms.map(({ key, label, set, value, hint }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => set(!value)}
+                    aria-pressed={value}
+                    title={hint}
+                    className={`${btnBase} ${value ? btnOn : btnOff}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {activeCount > 0 && (
+            <div className="mt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={clearAll}
+                className="h-8 rounded bg-surface-3 px-2.5 text-xs text-fg-muted transition-colors hover:text-danger-1 sm:h-7"
+              >
+                すべて解除
+              </button>
+            </div>
+          )}
         </div>
-      </div>
-    </div>
+      )}
+    </section>
   )
 }

@@ -17,27 +17,25 @@ import { useAttackerStore, useDefenderStore } from '@/presentation/store/pokemon
 import { useEffectivePassiveEffects } from '@/presentation/hooks/useEffectivePassiveEffects'
 import { PassiveEffectRow } from './PassiveEffectRow'
 import {
+  amountNoteText,
   amountPreviewText,
   passiveToManualEvent,
   resolveForSide,
   type PassiveTargetContext,
 } from './passiveCatalogUtils'
-import { BerrySection } from './BerrySection'
 
-/** UI 上のサブタブ（'berry' は常時効果ではなくきのみ設定パネル） */
-type CatalogSubTab = 'ratio' | 'toxic' | 'fixed' | 'oneShot' | 'berry'
+/** UI 上のサブタブ（きのみ設定は最上位の「きのみ」タブへ移設済み） */
+type CatalogSubTab = 'ratio' | 'toxic' | 'fixed'
 
 const SUB_TABS: Record<PassiveTab, { key: CatalogSubTab; label: string }[]> = {
   damage: [
     { key: 'ratio', label: '割合' },
     { key: 'toxic', label: 'もうどく' },
-    { key: 'fixed', label: '固定' },
+    { key: 'fixed', label: '固定値' },
   ],
   recover: [
     { key: 'ratio', label: '割合' },
-    { key: 'berry', label: 'きのみ' },
-    { key: 'fixed', label: '固定' },
-    { key: 'oneShot', label: '単発' },
+    { key: 'fixed', label: '固定値' },
   ],
 }
 
@@ -69,7 +67,7 @@ export interface PassiveCatalogProps {
 
 /**
  * 常時効果カタログ（V3.18.0 フェーズC）。
- * 「定数ダメ」「回復」タブの共通実体で、`tab` で対象のプリセット・種別を切り替える。
+ * 「定数ダメ」「常時回復」タブの共通実体で、`tab` で対象のプリセット・種別を切り替える。
  */
 export function PassiveCatalog({ tab, defenderMaxHp, attackerMaxHp }: PassiveCatalogProps) {
   const [side, setSide] = useState<PassiveSide>('defender')
@@ -157,17 +155,6 @@ export function PassiveCatalog({ tab, defenderMaxHp, attackerMaxHp }: PassiveCat
     addEventAfter(null, passiveToManualEvent(source.kind, side, amount, `${source.label}（即時）`))
   }
 
-  /** 単発（回復技など）: 時系列末尾へ回復イベントを追加 */
-  function appendOneShot(preset: PassivePreset): void {
-    const amount = resolveForSide(preset.amount, side, targetCtx)
-    addEventAfter(null, {
-      kind: side === 'attacker' ? 'attackerRecover' : 'defenderRecover',
-      amount,
-      label: preset.short,
-      source: 'manual',
-    })
-  }
-
   const presets = PASSIVE_PRESETS.filter(p => p.tab === tab && p.subTab === activeSubTab)
   const customEffects = passiveEffects.filter(p =>
     !p.presetKey && p.side === side && kindMatches(p.kind) && subTabOfAmount(p.amount) === activeSubTab
@@ -184,7 +171,7 @@ export function PassiveCatalog({ tab, defenderMaxHp, attackerMaxHp }: PassiveCat
               type="button"
               onClick={() => setSubTab(t.key)}
               aria-pressed={t.key === activeSubTab}
-              className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] transition-colors ${
+              className={`h-8 whitespace-nowrap rounded-full border px-3 text-xs transition-colors sm:h-7 sm:px-2.5 ${
                 t.key === activeSubTab
                   ? 'border-accent-border bg-accent-bg text-accent'
                   : 'border-edge bg-surface-3 text-fg-muted hover:bg-surface-2'
@@ -203,7 +190,7 @@ export function PassiveCatalog({ tab, defenderMaxHp, attackerMaxHp }: PassiveCat
                 type="button"
                 onClick={() => setSide(value)}
                 aria-pressed={side === value}
-                className={`px-2 py-0.5 text-[11px] transition-colors ${
+                className={`h-8 px-3 text-xs transition-colors sm:h-7 sm:px-2.5 ${
                   side === value ? 'bg-accent-bg text-accent' : 'bg-surface-3 text-fg-muted hover:bg-surface-2'
                 }`}
               >
@@ -215,53 +202,16 @@ export function PassiveCatalog({ tab, defenderMaxHp, attackerMaxHp }: PassiveCat
             type="button"
             onClick={() => clearPassiveEffects(tab)}
             disabled={activeCount === 0}
-            className="rounded border border-danger-2 px-1.5 py-0.5 text-[11px] text-danger-2 transition-colors hover:bg-surface-3 disabled:opacity-30"
-            title={tab === 'damage' ? 'この「定数ダメ」タブの常時効果をすべて消す' : 'この「回復」タブの常時効果をすべて消す'}
+            className="h-8 rounded border border-danger-2 px-2.5 text-xs text-danger-2 transition-colors hover:bg-surface-3 disabled:opacity-30 sm:h-7"
+            title={tab === 'damage' ? 'この「定数ダメ」タブの常時効果をすべて消す' : 'この「常時回復」タブの常時効果をすべて消す'}
           >
             クリア
           </button>
         </div>
       </div>
 
-      {/* きのみ（回復タブのみ。対象トグルで攻撃側・防御側を切り替える） */}
-      {activeSubTab === 'berry' && (
-        <BerrySection side={side} maxHp={side === 'attacker' ? attackerMaxHp : defenderMaxHp} />
-      )}
-
-      {/* 単発（時系列末尾へ追加） */}
-      {activeSubTab === 'oneShot' && (
-        <div className="space-y-1">
-          {presets.map(preset => {
-            const amount = resolveForSide(preset.amount, side, targetCtx)
-            return (
-              <div
-                key={preset.key}
-                data-testid={`passive-oneshot-${preset.key}`}
-                className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded border border-edge bg-surface-2 px-2 py-1.5"
-              >
-                <div className="min-w-0 flex-1 basis-[9rem]">
-                  <div className="text-xs font-semibold text-fg">{preset.label}</div>
-                  <div className="text-[10px] leading-tight text-fg-faint">{preset.sources}</div>
-                </div>
-                <span className="whitespace-nowrap font-mono text-[11px] text-success">
-                  {side === 'attacker' ? '攻' : '防'}+{amount}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => appendOneShot(preset)}
-                  className="whitespace-nowrap rounded border border-edge px-1.5 py-0.5 text-[11px] text-fg-muted transition-colors hover:border-success hover:text-success"
-                  title="この回復量で時系列の末尾に回復イベントを追加する"
-                >
-                  ＋末尾に追加
-                </button>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {/* 割合 / もうどく / 固定 */}
-      {activeSubTab !== 'berry' && activeSubTab !== 'oneShot' && (
+      {/* 割合 / もうどく / 固定値 */}
+      {(
         <div className="space-y-1">
           {presets.map(preset => {
             const effect = effectOfPreset(preset)
@@ -274,6 +224,7 @@ export function PassiveCatalog({ tab, defenderMaxHp, attackerMaxHp }: PassiveCat
                 sources={preset.sources}
                 timing={preset.timing}
                 amountPreview={amountPreviewText(preset.amount, preset.kind, side, targetCtx)}
+                amountNote={amountNoteText(preset.amount)}
                 count={effect ? effect.count : 0}
                 canAll={preset.timing !== 'start'}
                 effect={effect}
@@ -297,6 +248,7 @@ export function PassiveCatalog({ tab, defenderMaxHp, attackerMaxHp }: PassiveCat
               sources="カスタム"
               timing={effect.timing}
               amountPreview={amountPreviewText(effect.amount, effect.kind, effect.side, targetCtx)}
+              amountNote={amountNoteText(effect.amount)}
               count={effect.count}
               canAll={effect.timing !== 'start'}
               effect={effect}
@@ -357,26 +309,26 @@ function CustomRatioForm({
   const [timing, setTiming] = useState<PassiveTiming>('turnEnd')
 
   return (
-    <div className="flex flex-wrap items-center gap-1 rounded border border-dashed border-edge px-2 py-1.5">
-      <span className="text-[11px] text-fg-muted">カスタム割合</span>
+    <div className="flex flex-wrap items-center gap-1 rounded border border-dashed border-edge bg-surface-2 px-2 py-1.5">
+      <span className="text-xs text-fg-muted">カスタム割合</span>
       <input
         type="number" min={1} value={num}
         onChange={e => setNum(Math.max(1, Math.floor(Number(e.target.value) || 1)))}
         aria-label="カスタム割合の分子"
-        className="input-base w-11 px-1 py-0.5 text-center text-[11px]"
+        className="input-base h-8 w-12 px-1 text-center text-xs tabular-nums sm:h-7"
       />
-      <span className="text-[11px] text-fg-faint">/</span>
+      <span className="text-xs text-fg-muted">/</span>
       <input
         type="number" min={1} value={den}
         onChange={e => setDen(Math.max(1, Math.floor(Number(e.target.value) || 1)))}
         aria-label="カスタム割合の分母"
-        className="input-base w-11 px-1 py-0.5 text-center text-[11px]"
+        className="input-base h-8 w-12 px-1 text-center text-xs tabular-nums sm:h-7"
       />
       <select
         value={rounding}
         onChange={e => setRounding(e.target.value as Rounding)}
         aria-label="カスタム割合の丸め"
-        className="input-base px-1 py-0.5 text-[11px]"
+        className="input-base h-8 px-1 text-xs sm:h-7"
       >
         {ROUNDING_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
@@ -384,14 +336,14 @@ function CustomRatioForm({
         value={timing}
         onChange={e => setTiming(e.target.value as PassiveTiming)}
         aria-label="カスタム割合のタイミング"
-        className="input-base px-1 py-0.5 text-[11px]"
+        className="input-base h-8 px-1 text-xs sm:h-7"
       >
         {TIMING_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
       <button
         type="button"
         onClick={() => onAdd(num, den, rounding, timing)}
-        className="rounded border border-edge px-1.5 py-0.5 text-[11px] text-fg-muted transition-colors hover:border-accent hover:text-accent"
+        className="h-8 rounded border border-edge bg-surface-3 px-3 text-xs text-fg-muted transition-colors hover:border-accent hover:text-accent sm:h-7"
       >
         ＋追加
       </button>
@@ -409,26 +361,26 @@ function CustomFixedForm({
   const [timing, setTiming] = useState<PassiveTiming>('turnEnd')
 
   return (
-    <div className="flex flex-wrap items-center gap-1 rounded border border-dashed border-edge px-2 py-1.5">
+    <div className="flex flex-wrap items-center gap-1 rounded border border-dashed border-edge bg-surface-2 px-2 py-1.5">
       <input
         type="text"
         value={name}
         onChange={e => setName(e.target.value)}
         placeholder="名前（任意）"
         aria-label="固定効果の名前"
-        className="input-base w-24 px-1 py-0.5 text-[11px]"
+        className="input-base h-8 w-28 px-1 text-xs sm:h-7"
       />
       <input
         type="number" min={0} value={value}
         onChange={e => setValue(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
         aria-label="固定効果の量"
-        className="input-base w-14 px-1 py-0.5 text-center text-[11px]"
+        className="input-base h-8 w-16 px-1 text-center text-xs tabular-nums sm:h-7"
       />
       <select
         value={timing}
         onChange={e => setTiming(e.target.value as PassiveTiming)}
         aria-label="固定効果のタイミング"
-        className="input-base px-1 py-0.5 text-[11px]"
+        className="input-base h-8 px-1 text-xs sm:h-7"
       >
         {TIMING_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
@@ -436,7 +388,7 @@ function CustomFixedForm({
         type="button"
         onClick={() => { if (value > 0) onAdd(name, value, timing) }}
         disabled={value <= 0}
-        className="rounded border border-edge px-1.5 py-0.5 text-[11px] text-fg-muted transition-colors hover:border-accent hover:text-accent disabled:opacity-30"
+        className="h-8 rounded border border-edge bg-surface-3 px-3 text-xs text-fg-muted transition-colors hover:border-accent hover:text-accent disabled:opacity-30 sm:h-7"
       >
         ＋追加
       </button>

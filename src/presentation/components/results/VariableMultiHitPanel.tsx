@@ -2,13 +2,10 @@ import {
   calcVariableMultiHitKo,
   calcVariableMultiHitKoWithCrit,
 } from '@/domain/calculators/KoProbabilityCalc'
+import { resolveKoVisual } from '@/presentation/utils/koColor'
 
 function multiHitKoColor(prob: number): string {
-  if (prob >= 1.0) return 'text-danger-1'
-  if (prob >= 0.75) return 'text-danger-2'
-  if (prob >= 0.5) return 'text-danger-3'
-  if (prob > 0) return 'text-danger-4'
-  return 'text-neutral'
+  return resolveKoVisual({ koProbability: prob }).textClass
 }
 
 /** 変動連続技の確率計算パネル */
@@ -84,12 +81,12 @@ export function VariableMultiHitPanel({
           const koPct = koProbForHits >= 1 ? '確定' : koProbForHits <= 0 ? '不可' : `${(koProbForHits * 100).toFixed(1)}%`
           return (
             <div key={hits} className="bg-surface-2 rounded px-1.5 py-1">
-              <div className="text-fg-subtle text-[10px]">{hits}回 ({distPct}%)</div>
+              <div className="text-fg-subtle text-[11px]">{hits}回 ({distPct}%)</div>
               <div className="text-fg">{hitMin}〜{hitMax}</div>
-              <div className="text-fg-subtle text-[10px]">
+              <div className="text-fg-subtle text-[11px]">
                 {hitMinPct.toFixed(1)}〜{hitMaxPct.toFixed(1)}%
               </div>
-              <div className={`font-bold text-[10px] mt-0.5 ${multiHitKoColor(koProbForHits)}`}>
+              <div className={`font-bold text-[11px] mt-0.5 ${multiHitKoColor(koProbForHits)}`}>
                 {koPct}
               </div>
             </div>
@@ -99,9 +96,9 @@ export function VariableMultiHitPanel({
       <div className="bg-surface-2 rounded px-2 py-1.5 flex items-center justify-between">
         <div className="text-xs text-fg-muted">
           期待KO確率（加重平均）
-          <span className="ml-2 text-fg-subtle text-[10px]">
+          <span className="ml-2 text-fg-subtle text-[11px]">
             期待ダメ: {expectedWithAcc.toFixed(1)}
-            {hitRate < 1 && <span className="ml-1 text-fg-faint">({Math.round(hitRate * 100)}%命中込)</span>}
+            {hitRate < 1 && <span className="ml-1 text-fg-muted">({Math.round(hitRate * 100)}%命中込)</span>}
           </span>
         </div>
         <span className={`text-sm font-bold ${multiHitKoColor(res.totalKoProb * hitRate)}`}>
@@ -114,10 +111,10 @@ export function VariableMultiHitPanel({
         <div className="bg-surface-2 border border-edge rounded px-2 py-1.5 flex items-center justify-between">
           <div className="text-xs text-warning">
             期待KO確率（急所込み）
-            <span className="ml-2 text-fg-subtle text-[10px]">
+            <span className="ml-2 text-fg-subtle text-[11px]">
               急所率: {(critChance * 100).toFixed(1)}%
               <span className="ml-1">期待ダメ: {expectedDmgCrit.toFixed(1)}</span>
-              {hitRate < 1 && <span className="ml-1 text-fg-faint">({Math.round(hitRate * 100)}%命中込)</span>}
+              {hitRate < 1 && <span className="ml-1 text-fg-muted">({Math.round(hitRate * 100)}%命中込)</span>}
             </span>
           </div>
           <span className={`text-sm font-bold ${multiHitKoColor(koCritWithAcc)}`}>

@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, render, renderHook, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { useBattleSequence, type BerryGhostItem } from '@/presentation/hooks/useBattleSequence'
 import { useProgressionStore, type AttackPayload } from '@/presentation/store/progressionStore'
 import { useAttackerStore, useDefenderStore } from '@/presentation/store/pokemonStore'
 import { calculateHP } from '@/domain/calculators/StatCalculator'
-import { BerryGhostRow } from '@/presentation/components/results/BerryGhostRow'
-import { berryItemText } from '@/presentation/components/results/berryGhostText'
+import { AutoEffectGhostRow } from '@/presentation/components/results/AutoEffectGhostRow'
+import { berryItemText, berryItemDetails } from '@/presentation/components/results/berryGhostText'
 import { DamageProgressionPanel } from '@/presentation/components/results/DamageProgressionPanel'
 import { SequenceResultPanel } from '@/presentation/components/results/SequenceResultPanel'
 import { runBattleSequence } from '@/domain/calculators/BattleSequenceCalc'
@@ -140,17 +140,19 @@ describe('BerryGhostRow', () => {
       .toContain('リサイクル再装填 100%')
   })
 
-  it('描画: 連続技ステップのツールチップに途中発動の注記と期待回復が入る', () => {
-    render(<BerryGhostRow items={[{ ...base, stepKind: 'multiHit' }]} />)
+  it('描画: 連続技ステップの途中発動と期待回復は「詳細」のタップで画面に出る（title だけにしない）', () => {
+    render(<AutoEffectGhostRow passiveItems={[]} substituteItems={[]} berryItems={[{ ...base, stepKind: 'multiHit' }]} />)
     const row = screen.getByLabelText('きのみ発動')
     expect(row.textContent).toContain('発動 73.2%')
-    const line = row.querySelector('[title*="期待回復"]')
-    expect(line?.getAttribute('title')).toContain('期待回復 32.9')
-    expect(line?.getAttribute('title')).toContain('（連続技の途中を含む）')
+    expect(berryItemDetails({ ...base, stepKind: 'multiHit' })).toEqual(['期待回復 32.9', '連続技の途中を含む'])
+    expect(screen.queryByText(/期待回復/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '詳細' }))
+    expect(screen.getByLabelText('きのみ発動').textContent).toContain('期待回復 32.9')
+    expect(screen.getByLabelText('きのみ発動').textContent).toContain('連続技の途中を含む')
   })
 
   it('項目が無ければ何も描画しない', () => {
-    const { container } = render(<BerryGhostRow items={[]} />)
+    const { container } = render(<AutoEffectGhostRow passiveItems={[]} berryItems={[]} substituteItems={[]} />)
     expect(container.innerHTML).toBe('')
   })
 })

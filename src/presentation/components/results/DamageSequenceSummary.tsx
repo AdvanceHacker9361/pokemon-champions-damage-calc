@@ -11,15 +11,13 @@ export function DamageSequenceSummary() {
   if (!showSequence || !result) return null
 
   return (
-    <section className="panel space-y-3 sm:space-y-4" aria-labelledby="battle-sequence-heading">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-edge pb-2">
-        <div className="flex items-baseline gap-2">
-          <h2 id="battle-sequence-heading" className="text-sm font-bold text-fg">
-            攻守シミュレーション
-          </h2>
-          <span className="text-[10px] text-fg-faint sm:text-xs">イベント順に両者のHPを追跡</span>
-        </div>
-        <span className="font-mono text-[10px] text-fg-faint sm:text-xs">
+    <section className="panel space-y-2 sm:space-y-3" aria-labelledby="battle-sequence-heading">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+        <h3 id="battle-sequence-heading" className="text-xs font-semibold text-fg">
+          攻守シミュレーション
+          <span className="ml-2 font-normal text-fg-muted">イベント順に両者のHPを追跡</span>
+        </h3>
+        <span className="font-mono text-[11px] tabular-nums text-fg-muted">
           {result.steps.length}ステップ
         </span>
       </div>

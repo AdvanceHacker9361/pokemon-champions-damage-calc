@@ -1,83 +1,33 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import {
-  INSERT_EVENT_ACTIONS,
-  INSERT_EVENT_GROUPS,
   INSERT_EVENT_GROUP_LABELS,
+  partitionInsertActions,
   type InsertEventActionDef,
   type InsertEventCtx,
 } from './eventInsertActions'
+import { computePopoverPosition, useDismissable, type PopoverPosition } from './popover'
 
 /**
- * イベント挿入メニューの描画コンポーネント（V3.18.0）。
+ * イベント挿入メニューの描画コンポーネント。
  * アクション定義（単一情報源）は `eventInsertActions.ts` にある。
- * - タブ（ProgressionTabs のイベントタブ）: `<EventInsertGrid>` で末尾追加
- * - 各行の「＋」ボタン: `<EventInsertPopover>` でそのイベント直後へ挿入
+ * - クイック追加バーの「＋その他」: 末尾追加
+ * - 各行の「＋」ボタン: そのイベント直後へ挿入
+ * どちらもこの `EventInsertPopover` を使う。
  */
-
-// ---------------------------------------------------------------------------
-// 見た目
-// ---------------------------------------------------------------------------
-
-const BUTTON_BASE = 'text-[11px] px-1.5 py-0.5 rounded border border-edge text-fg-muted transition-colors whitespace-nowrap disabled:opacity-30 disabled:pointer-events-none'
 
 function toneClass(tone: InsertEventActionDef['tone']) {
   switch (tone) {
     case 'warning':
-      return 'hover:border-warning hover:text-warning'
+      return 'hover:text-warning'
     case 'success':
-      return 'hover:border-success hover:text-success'
+      return 'hover:text-success'
     case 'accent':
     default:
-      return 'hover:border-accent hover:text-accent'
+      return 'hover:text-accent'
   }
 }
 
-// ---------------------------------------------------------------------------
-// タブ用: インライングリッド（末尾追加）
-// ---------------------------------------------------------------------------
-
-export function EventInsertGrid({
-  ctx,
-  onSelect,
-}: {
-  ctx: InsertEventCtx
-  onSelect: (key: string) => void
-}) {
-  return (
-    <div className="space-y-2">
-      {INSERT_EVENT_GROUPS.map(group => (
-        <div key={group} className="flex items-start gap-2">
-          <div className="w-16 flex-shrink-0 pt-0.5">
-            <div className="text-[11px] font-medium text-fg-muted leading-tight">
-              {INSERT_EVENT_GROUP_LABELS[group]}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-1 min-w-0">
-            {INSERT_EVENT_ACTIONS.filter(a => a.group === group).map(action => (
-              <button
-                key={action.key}
-                type="button"
-                onClick={() => onSelect(action.key)}
-                disabled={action.disabled(ctx)}
-                className={`${BUTTON_BASE} ${toneClass(action.tone)}`}
-                title={action.title}
-              >
-                {action.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// 行内「＋」用: ポップオーバー（直後挿入）
-// ---------------------------------------------------------------------------
-
-const POPOVER_WIDTH = 220
-const VIEWPORT_MARGIN = 8
+export const INSERT_POPOVER_WIDTH = 232
 
 export function EventInsertPopover({
   ctx,
@@ -93,45 +43,38 @@ export function EventInsertPopover({
 }) {
   const menuRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+  const [pos, setPos] = useState<PopoverPosition | null>(null)
+  const [deferredOpen, setDeferredOpen] = useState(false)
 
-  const enabledActions = INSERT_EVENT_ACTIONS.filter(a => !a.disabled(ctx))
+  const { primary, deferred } = partitionInsertActions(ctx)
+  // キーボード移動の対象: プライマリ + 展開中の折りたたみ項目
+  const navigable = [...primary.flatMap(g => g.actions), ...(deferredOpen ? deferred : [])]
 
   useLayoutEffect(() => {
     const el = anchor.current
     if (!el) return
-    const rect = el.getBoundingClientRect()
-    const left = Math.min(rect.right - POPOVER_WIDTH, window.innerWidth - POPOVER_WIDTH - VIEWPORT_MARGIN)
-    const top = rect.bottom + 4
-    setPos({ left: Math.max(VIEWPORT_MARGIN, left), top })
+    setPos(computePopoverPosition(
+      el.getBoundingClientRect(),
+      { width: window.innerWidth, height: window.innerHeight },
+      INSERT_POPOVER_WIDTH,
+    ))
   }, [anchor])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     itemRefs.current[0]?.focus()
   }, [])
 
-  useEffect(() => {
-    function handlePointerDown(e: MouseEvent) {
-      const target = e.target as Node
-      if (menuRef.current?.contains(target)) return
-      if (anchor.current?.contains(target)) return
-      onClose()
-    }
-    document.addEventListener('mousedown', handlePointerDown)
-    return () => document.removeEventListener('mousedown', handlePointerDown)
-  }, [anchor, onClose])
+  const close = useCallback(() => onClose(), [onClose])
+  useDismissable(menuRef, anchor, close)
 
   function focusIndex(i: number) {
-    const clamped = (i + enabledActions.length) % enabledActions.length
+    if (navigable.length === 0) return
+    const clamped = (i + navigable.length) % navigable.length
     itemRefs.current[clamped]?.focus()
   }
 
   function handleKeyDown(e: React.KeyboardEvent, index: number) {
     switch (e.key) {
-      case 'Escape':
-        e.preventDefault()
-        onClose()
-        break
       case 'ArrowDown':
         e.preventDefault()
         focusIndex(index + 1)
@@ -146,7 +89,7 @@ export function EventInsertPopover({
         break
       case 'End':
         e.preventDefault()
-        focusIndex(enabledActions.length - 1)
+        focusIndex(navigable.length - 1)
         break
       case 'Tab':
         onClose()
@@ -154,52 +97,62 @@ export function EventInsertPopover({
     }
   }
 
+  function renderItem(action: InsertEventActionDef) {
+    const navIndex = navigable.indexOf(action)
+    return (
+      <button
+        key={action.key}
+        ref={node => { if (navIndex >= 0) itemRefs.current[navIndex] = node }}
+        type="button"
+        role="menuitem"
+        tabIndex={-1}
+        onClick={() => onSelect(action.key)}
+        onKeyDown={e => navIndex >= 0 && handleKeyDown(e, navIndex)}
+        title={action.title}
+        className={`min-h-9 rounded px-2 py-1.5 text-left text-xs text-fg-muted transition-colors hover:bg-surface-3 focus-visible:bg-surface-3 focus-visible:outline-none sm:min-h-7 sm:py-1 ${toneClass(action.tone)}`}
+      >
+        {action.label}
+      </button>
+    )
+  }
+
+  const style: React.CSSProperties = {
+    left: pos?.left ?? 0,
+    top: pos?.top,
+    bottom: pos?.bottom,
+    width: INSERT_POPOVER_WIDTH,
+    maxWidth: 'calc(100vw - 16px)',
+    visibility: pos ? 'visible' : 'hidden',
+  }
+
   return (
     <div
       ref={menuRef}
       role="menu"
       aria-label="イベントを挿入"
-      className="fixed z-50 rounded-lg border border-edge bg-surface-1 shadow-lg py-1.5 px-1.5"
-      style={{
-        left: pos?.left ?? 0,
-        top: pos?.top ?? 0,
-        width: POPOVER_WIDTH,
-        maxWidth: `calc(100vw - ${VIEWPORT_MARGIN * 2}px)`,
-        visibility: pos ? 'visible' : 'hidden',
-      }}
+      data-placement={pos?.placement}
+      className="fixed z-50 max-h-[min(22rem,65vh)] overflow-y-auto overscroll-contain rounded-lg border border-edge bg-surface-1 p-1.5 shadow-lg"
+      style={style}
     >
-      {INSERT_EVENT_GROUPS.map(group => {
-        const groupActions = INSERT_EVENT_ACTIONS.filter(a => a.group === group)
-        return (
-          <div key={group} className="mb-1 last:mb-0">
-            <div className="px-1.5 py-0.5 text-[10px] font-medium text-fg-faint">
-              {INSERT_EVENT_GROUP_LABELS[group]}
-            </div>
-            <div className="flex flex-col">
-              {groupActions.map(action => {
-                const disabled = action.disabled(ctx)
-                const enabledIndex = enabledActions.indexOf(action)
-                return (
-                  <button
-                    key={action.key}
-                    ref={node => { if (enabledIndex >= 0) itemRefs.current[enabledIndex] = node }}
-                    type="button"
-                    role="menuitem"
-                    disabled={disabled}
-                    tabIndex={-1}
-                    onClick={() => onSelect(action.key)}
-                    onKeyDown={e => enabledIndex >= 0 && handleKeyDown(e, enabledIndex)}
-                    title={action.title}
-                    className={`text-left text-[12px] px-1.5 py-1 rounded transition-colors text-fg-muted hover:bg-surface-3 disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:bg-surface-3 ${toneClass(action.tone)}`}
-                  >
-                    {action.label}
-                  </button>
-                )
-              })}
-            </div>
+      {primary.map(({ group, actions }) => (
+        <div key={group} className="mb-1 last:mb-0">
+          <div className="px-2 py-1 text-[11px] font-medium text-fg-subtle">
+            {INSERT_EVENT_GROUP_LABELS[group]}
           </div>
-        )
-      })}
+          <div className="flex flex-col">{actions.map(renderItem)}</div>
+        </div>
+      ))}
+      {deferred.length > 0 && (
+        <details
+          className="mt-1 border-t border-edge pt-1"
+          onToggle={e => setDeferredOpen((e.currentTarget as HTMLDetailsElement).open)}
+        >
+          <summary className="cursor-pointer select-none rounded px-2 py-1.5 text-[11px] text-fg-subtle hover:bg-surface-3">
+            条件未設定の項目を表示 ({deferred.length})
+          </summary>
+          <div className="flex flex-col">{deferred.map(renderItem)}</div>
+        </details>
+      )}
     </div>
   )
 }

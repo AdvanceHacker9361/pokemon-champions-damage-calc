@@ -13,31 +13,40 @@ export function TabMemo() {
 
   if (!activeTabId) return null
 
-  const firstLine = memo.split('\n')[0]
+  const firstLine = memo.split('\n').find(l => l.trim() !== '') ?? ''
+  const hasMemo = memo.trim() !== ''
 
   return (
-    <div className="mb-3">
-      <div className="flex items-center gap-3">
+    <div className="mb-2">
+      <div className="flex min-h-[2rem] items-center gap-3">
         <button
           type="button"
           onClick={() => setIsOpen(v => !v)}
-          className="flex items-center gap-1.5 text-xs text-fg-subtle hover:text-fg transition-colors"
+          aria-expanded={isOpen}
+          aria-controls="tab-memo-editor"
+          className="flex h-8 min-w-0 items-center gap-1.5 rounded px-1 text-xs text-fg-muted transition-colors hover:text-fg sm:h-7"
         >
-          <span className="text-[9px]">{isOpen ? '▼' : '▶'}</span>
-          <span>メモ</span>
-          {!isOpen && firstLine && (
-            <span className="text-fg-faint truncate max-w-[240px]">{firstLine}</span>
+          {hasMemo ? (
+            <>
+              <span aria-hidden="true" className="text-[11px]">{isOpen ? '▼' : '▶'}</span>
+              <span className="shrink-0 font-semibold">メモ</span>
+              {!isOpen && <span className="max-w-[16rem] truncate text-fg-subtle sm:max-w-[28rem]">{firstLine}</span>}
+            </>
+          ) : (
+            <span>{isOpen ? '▼ メモを閉じる' : '＋ 構築メモを追加'}</span>
           )}
         </button>
         <AccumExportButton />
       </div>
       {isOpen && (
         <textarea
+          id="tab-memo-editor"
           className="mt-1.5 w-full input-base text-xs font-mono resize-none leading-relaxed"
           rows={5}
           value={memo}
           onChange={e => updateMemo(activeTabId, e.target.value)}
           placeholder="メモを入力... (# 見出し, - リスト, `コード` など)"
+          aria-label="構築メモ"
           autoFocus
         />
       )}

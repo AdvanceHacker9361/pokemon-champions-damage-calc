@@ -253,15 +253,15 @@ describe('持ち物・状態異常からの常時効果の自動適用', () => {
 })
 
 describe('導出効果の UI 表示', () => {
-  it('ゴースト行に「（持ち物）」付きで表示し、導出分だけの行には固定化ボタンを出さない', () => {
+  it('ゴースト行に「（持ち物）」付きで表示し、導出分だけの行にはイベント化ボタンを出さない', () => {
     setupPokemon()
     useProgressionStore.getState().addAttack(attackPayload(1))
     useAttackerStore.getState().setItem('いのちのたま')
     render(<DamageProgressionPanel defenderMaxHp={DEFENDER_MAX_HP} />)
     const ghost = screen.getByLabelText('自動適用')
     expect(ghost.textContent).toContain('いのちのたま（持ち物） 攻−10')
-    expect(within(ghost).queryByRole('button', { name: '固定化' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /すべて固定化/ })).toBeNull()
+    expect(within(ghost).queryByRole('button', { name: 'イベント化' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /すべてイベント化/ })).toBeNull()
   })
 
   it('カタログ行は「自動（持ち物）」バッジを出し、回数ステッパーを出さない', () => {

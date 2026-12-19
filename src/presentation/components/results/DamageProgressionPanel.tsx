@@ -4,7 +4,7 @@ import type { EventKind } from '@/presentation/store/progressionStore'
 import { useAttackerStore, useDefenderStore } from '@/presentation/store/pokemonStore'
 import { calculateHP } from '@/domain/calculators/StatCalculator'
 import { computeTurnRanges } from '@/domain/models/PassiveEffect'
-import { buildPassiveSchedule, autoItemName, type AutoEventItem } from '@/domain/calculators/PassiveEffectExpansion'
+import { buildPassiveSchedule, type AutoEventItem } from '@/domain/calculators/PassiveEffectExpansion'
 import { collectEffectIds } from '@/domain/calculators/PassiveEffectPinning'
 import { resolveGlaiveRushDoubling, glaiveRushScaleOf } from '@/domain/calculators/GlaiveRushState'
 import { makeIsContactAttack } from '@/presentation/hooks/isContactAttack'
@@ -16,12 +16,12 @@ import {
   BERRY_ROWS_TRAILING_KEY,
 } from '@/presentation/hooks/useBattleSequence'
 import { EventRow } from './EventRow'
-import { PassiveGhostRow } from './PassiveGhostRow'
-import { BerryGhostRow } from './BerryGhostRow'
-import { SubstituteGhostRow } from './SubstituteGhostRow'
+import { AutoEffectGhostRow } from './AutoEffectGhostRow'
+import { countAutoEffectItems } from './autoEffectCount'
 import { ProgressionTabs } from './ProgressionTabs'
+import { QuickAddBar } from './QuickAddBar'
+import { HelpPopover } from './HelpPopover'
 import { findInsertEventAction, type InsertEventCtx } from './eventInsertActions'
-import { passiveToManualEvent } from './passiveCatalogUtils'
 
 const EMPTY_IDS: ReadonlySet<string> = new Set<string>()
 
@@ -68,7 +68,14 @@ export function DamageProgressionPanel({ defenderMaxHp }: DamageProgressionPanel
   const defenderMoves  = useDefenderStore(s => s.moves)
   const defenderMoveOptions = defenderMoves.filter((m): m is string => !!m)
 
-  const insertCtx: InsertEventCtx = { attackerCanMega, defenderCanMega }
+  const insertCtx: InsertEventCtx = {
+    attackerCanMega,
+    defenderCanMega,
+    hasAttackerBerry: attackerBerry.amount > 0,
+    hasDefenderBerry: defenderBerry.amount > 0,
+  }
+  // 自動行（常時効果・きのみ・みがわり）の表示切替。計算には影響しない（UI のみ）
+  const [showAuto, setShowAuto] = useState(true)
 
   const hasEvents = events.length > 0
   const hasAnything = hasEvents || passiveEffects.length > 0
@@ -135,26 +142,13 @@ export function DamageProgressionPanel({ defenderMaxHp }: DamageProgressionPanel
   }, [events])
 
   /**
-   * ゴースト行の「固定化」: その行に現れる常時効果を全ターン分イベント化する。
-   * 持ち物・状態異常からの導出効果は固定化できないため、手動効果が無い行ではボタンを出さない。
+   * ゴースト行の「イベント化」: その行に現れる常時効果を全ターン分の手動イベントへ変換する。
+   * 持ち物・状態異常からの導出効果は対象外のため、手動効果が無い行ではボタンを出さない。
    */
   function pinHandler(items: AutoEventItem[]): (() => void) | undefined {
     const ids = collectEffectIds(items)
     if (ids.length === 0) return undefined
     return () => { pinPassive(ids, expansionCtx) }
-  }
-
-  /**
-   * ゴースト行の「即時」: この行に現れる効果の1回分ずつを、時系列の末尾へ
-   * 手動イベントとして即座に挿入する（常時効果はそのまま残る）。
-   */
-  function insertNowHandler(items: AutoEventItem[]): (() => void) | undefined {
-    if (items.length === 0) return undefined
-    return () => {
-      for (const item of items) {
-        addEventAfter(null, passiveToManualEvent(item.kind, item.side, item.amount, `${autoItemName(item)}（即時）`))
-      }
-    }
   }
 
   function addAfter(kind: EventKind, targetId: string | null) {
@@ -205,27 +199,71 @@ export function DamageProgressionPanel({ defenderMaxHp }: DamageProgressionPanel
     }
   }
 
+  /** 1スロット（開始時 / 各イベント直後 / 末尾）ぶんの自動効果を1行にまとめて描画 */
+  function renderAutoSlot(
+    passive: AutoEventItem[],
+    berryKey: string,
+    slotLabel?: string,
+  ) {
+    const berry = berryRowsByEventId[berryKey] ?? []
+    const sub = substituteRowsByEventId[berryKey] ?? []
+    if (!showAuto) return null
+    return (
+      <AutoEffectGhostRow
+        passiveItems={passive}
+        berryItems={berry}
+        substituteItems={sub}
+        onPin={pinHandler(passive)}
+        slotLabel={slotLabel}
+      />
+    )
+  }
+
+  // 非表示時の「自動効果 N件適用中」用の件数（表示時と同じ項目数）
+  const autoSlots: { passive: AutoEventItem[]; key: string }[] = [
+    { passive: passiveSchedule.start, key: BERRY_ROWS_START_KEY },
+    ...events.map(ev => ({ passive: passiveSchedule.afterEvent[ev.id] ?? [], key: ev.id })),
+    { passive: passiveSchedule.trailing, key: BERRY_ROWS_TRAILING_KEY },
+  ]
+  const autoCount = autoSlots.reduce(
+    (n, slot) => n + countAutoEffectItems(
+      slot.passive,
+      berryRowsByEventId[slot.key] ?? [],
+      substituteRowsByEventId[slot.key] ?? [],
+    ),
+    0,
+  )
+
+  const startHpInputClass = 'input-base h-8 w-16 px-1 text-center font-mono text-xs tabular-nums sm:h-7'
+  const headerButtonClass =
+    'inline-flex h-8 items-center gap-1 rounded border px-2.5 text-xs font-medium transition-colors sm:h-7'
+
   return (
     <div className="panel space-y-3">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex items-center gap-1.5">
-          <h3 className="text-xs font-semibold text-fg-muted whitespace-nowrap">イベント時系列</h3>
+          <h3 className="whitespace-nowrap text-xs font-semibold text-fg">イベント時系列</h3>
           <span
             aria-live="polite"
-            className={`rounded border px-1.5 py-0.5 text-[10px] font-mono ${
-              hasEvents
-                ? 'border-accent-border bg-accent-bg text-accent'
-                : 'border-edge bg-surface-2 text-fg-faint'
-            }`}
+            className={hasEvents ? 'count-pill' : 'inline-flex items-center rounded-full border border-edge bg-surface-3 px-1.5 text-[11px] leading-[1.125rem] text-fg-muted tabular-nums'}
           >
             {events.length}件
           </span>
+          <HelpPopover label="イベント時系列の使い方">
+            <ul className="list-disc space-y-1.5 pl-4">
+              <li>与ダメは各技の「+ 加算」から追加します。</li>
+              <li>被ダメ・回復・定数ダメ・積みターンなどは下の「クイック追加」から末尾に、各行の「＋」からその行の直後に追加できます。</li>
+              <li>薄い「自動」行は常時効果・きのみ・みがわりによる自動計算です。「イベント化」すると、常時設定を解除し、各ターンの手動イベント行に変換します。数値は変わりません。</li>
+              <li>開始HPを入れると、その残りHPからシミュレーションを始めます（空欄 = 最大HP）。</li>
+            </ul>
+          </HelpPopover>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* 開始HP（常時表示・コンパクト） */}
-          <div className="flex items-center gap-1 text-[11px]">
-            <span className="text-fg-muted">攻</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {/* 開始HP（常時表示） */}
+          <div className="flex items-center gap-1.5 text-xs text-fg-muted">
+            <span>開始HP</span>
+            <span>攻</span>
             <input
               type="number"
               min={0}
@@ -234,9 +272,9 @@ export function DamageProgressionPanel({ defenderMaxHp }: DamageProgressionPanel
               value={attackerStartHp ?? ''}
               onChange={e => setAttackerStartHp(e.target.value === '' ? null : Number(e.target.value))}
               aria-label="攻撃側開始HP"
-              className="input-base w-12 text-center text-[11px] px-1 py-0.5"
+              className={startHpInputClass}
             />
-            <span className="text-fg-muted">防</span>
+            <span>防</span>
             <input
               type="number"
               min={0}
@@ -245,50 +283,61 @@ export function DamageProgressionPanel({ defenderMaxHp }: DamageProgressionPanel
               value={defenderStartHp ?? ''}
               onChange={e => setDefenderStartHp(e.target.value === '' ? null : Number(e.target.value))}
               aria-label="防御側開始HP"
-              className="input-base w-12 text-center text-[11px] px-1 py-0.5"
+              className={startHpInputClass}
             />
           </div>
 
-          {passiveEffects.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              onClick={() => pinAllPassive(expansionCtx)}
-              className="flex items-center gap-1 text-xs font-medium px-2 py-1 rounded border border-edge text-fg-muted hover:border-accent-border hover:text-accent transition-colors"
-              title="すべての常時効果（持ち物・状態異常からの自動分を除く）を、自動適用されている位置そのままの手動イベントへ展開する（数値は変わりません）"
+              onClick={() => setShowAuto(v => !v)}
+              aria-pressed={showAuto}
+              className={`${headerButtonClass} border-edge bg-surface-3 text-fg-muted hover:border-accent-border hover:text-accent`}
             >
-              <span>📌</span>
-              <span>すべて固定化</span>
+              自動行: {showAuto ? '表示' : '隠す'}
             </button>
-          )}
 
-          {hasAnything && (
-            <button
-              type="button"
-              onClick={clear}
-              className="flex items-center gap-1 text-xs font-medium px-2 py-1 rounded border border-danger-2 text-danger-2 hover:bg-surface-3 transition-colors"
-              title="イベント・常時効果・開始HPをすべてクリア"
-            >
-              <span>✕</span>
-              <span>全クリア</span>
-            </button>
-          )}
+            {passiveEffects.length > 0 && (
+              <button
+                type="button"
+                onClick={() => pinAllPassive(expansionCtx)}
+                className={`${headerButtonClass} border-edge bg-surface-3 text-fg-muted hover:border-accent-border hover:text-accent`}
+              >
+                <span aria-hidden="true">📌</span>
+                <span>すべてイベント化</span>
+              </button>
+            )}
+
+            {hasAnything && (
+              <button
+                type="button"
+                onClick={clear}
+                className={`${headerButtonClass} border-edge bg-surface-3 text-fg-muted hover:border-danger-2 hover:text-danger-2`}
+              >
+                <span aria-hidden="true">✕</span>
+                <span>全クリア</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="text-[10px] text-fg-faint">
-        与ダメは各技の「+ 加算」から追加。その他のイベントは行の「＋」またはタブから挿入できます。
-      </div>
-
-      {/* イベント一覧（常時効果は淡色のゴースト行として自動表示） */}
+      {/* イベント一覧: 手動イベントが主役、自動効果は控えめな1行 */}
       {hasEvents || hasGhostRows ? (
         <div className="space-y-1">
-          <PassiveGhostRow
-            items={passiveSchedule.start}
-            onPin={pinHandler(passiveSchedule.start)}
-            onInsertNow={insertNowHandler(passiveSchedule.start)}
-          />
-          <BerryGhostRow items={berryRowsByEventId[BERRY_ROWS_START_KEY] ?? []} />
-          <SubstituteGhostRow items={substituteRowsByEventId[BERRY_ROWS_START_KEY] ?? []} />
+          {!showAuto && autoCount > 0 && (
+            <div className="flex items-center gap-2 text-[11px] text-fg-muted">
+              <span>自動効果 {autoCount}件適用中</span>
+              <button
+                type="button"
+                onClick={() => setShowAuto(true)}
+                className="rounded px-1 text-accent underline-offset-2 hover:underline"
+              >
+                表示
+              </button>
+            </div>
+          )}
+          {renderAutoSlot(passiveSchedule.start, BERRY_ROWS_START_KEY, '開始時')}
           {events.map((ev, idx) => (
             <Fragment key={ev.id}>
               <EventRow
@@ -312,36 +361,21 @@ export function DamageProgressionPanel({ defenderMaxHp }: DamageProgressionPanel
                 onUpdate={patch => updateEvent(ev.id, patch)}
                 glaiveRush={glaiveRushScaleOf(glaiveScales, ev.id)}
               />
-              <PassiveGhostRow
-                items={passiveSchedule.afterEvent[ev.id] ?? []}
-                onPin={pinHandler(passiveSchedule.afterEvent[ev.id] ?? [])}
-                onInsertNow={insertNowHandler(passiveSchedule.afterEvent[ev.id] ?? [])}
-              />
-              <BerryGhostRow items={berryRowsByEventId[ev.id] ?? []} />
-              <SubstituteGhostRow items={substituteRowsByEventId[ev.id] ?? []} />
+              {renderAutoSlot(passiveSchedule.afterEvent[ev.id] ?? [], ev.id)}
             </Fragment>
           ))}
-          <PassiveGhostRow
-            items={passiveSchedule.trailing}
-            onPin={pinHandler(passiveSchedule.trailing)}
-            onInsertNow={insertNowHandler(passiveSchedule.trailing)}
-          />
-          <BerryGhostRow items={berryRowsByEventId[BERRY_ROWS_TRAILING_KEY] ?? []} />
-          <SubstituteGhostRow items={substituteRowsByEventId[BERRY_ROWS_TRAILING_KEY] ?? []} />
+          {renderAutoSlot(passiveSchedule.trailing, BERRY_ROWS_TRAILING_KEY, '末尾')}
         </div>
       ) : (
-        <div className="text-xs text-fg-faint text-center py-1">
-          各技の「+ 加算」ボタンで与ダメを追加してください
+        <div className="rounded-md border border-dashed border-edge px-3 py-2.5 text-center text-xs text-fg-muted">
+          技一覧の「+ 加算」または下の「クイック追加」から時系列を作成できます
         </div>
       )}
 
-      {/* イベント / 定数ダメ / 回復 タブ */}
-      <ProgressionTabs
-        ctx={insertCtx}
-        onSelectEvent={key => handleInsertByKey(key, null)}
-        defenderMaxHp={defenderMaxHp}
-        attackerMaxHp={attackerMaxHp}
-      />
+      <QuickAddBar ctx={insertCtx} onSelect={key => handleInsertByKey(key, null)} />
+
+      {/* 継続ルール（常時効果・きのみ）の設定 */}
+      <ProgressionTabs defenderMaxHp={defenderMaxHp} attackerMaxHp={attackerMaxHp} />
     </div>
   )
 }

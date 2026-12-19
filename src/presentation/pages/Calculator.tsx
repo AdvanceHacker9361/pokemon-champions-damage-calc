@@ -6,8 +6,7 @@ import { PokemonPanel } from '@/presentation/components/pokemon/PokemonPanel'
 import { SessionTabsBar } from '@/presentation/components/session/SessionTabsBar'
 import { TabMemo } from '@/presentation/components/session/TabMemo'
 import { DamageResultArea } from '@/presentation/components/results/DamageResultArea'
-import { DamageSummaryHeader } from '@/presentation/components/results/DamageSummaryHeader'
-import { DamageSequenceSummary } from '@/presentation/components/results/DamageSequenceSummary'
+import { DamageSummaryBar, MobileQuickSummaryBar } from '@/presentation/components/results/DamageSummaryHeader'
 import { DamageProgressionSection } from '@/presentation/components/results/DamageProgressionSection'
 import { FieldStateBar } from '@/presentation/components/field/FieldStateBar'
 import { useDamageCalc } from '@/presentation/hooks/useDamageCalc'
@@ -122,17 +121,17 @@ export function Calculator() {
         <TabMemo />
 
         <div className="calculator-flow mt-3 sm:mt-4">
-          {/* モバイルの開始操作 */}
-          <div className="flow-swap-mobile flex justify-center lg:hidden">
-            <button
-              type="button"
-              onClick={swapStores}
-              className="flex items-center gap-1.5 h-7 px-3 text-xs bg-surface-3 hover:bg-surface-2 text-fg-muted rounded-md transition-colors"
-              title="攻撃側と防御側を入れ替え"
-            >
-              ⇆ 攻守交代
-            </button>
+          {/* モバイル: Sticky クイック結果バー（攻守交代ボタンを内包） */}
+          <div className="flow-summary-mobile lg:hidden">
+            <MobileQuickSummaryBar onSwap={handleSwap} />
           </div>
+
+          <div className="flow-field min-w-0">
+            <FieldStateBar />
+          </div>
+
+          {/* デスクトップ: 累積があるときだけ現れる統合サマリーバー */}
+          <DamageSummaryBar />
 
           <div className="flow-attacker min-w-0">
             <PokemonPanel store={attackerStore} label="攻撃側" showMoves />
@@ -142,15 +141,11 @@ export function Calculator() {
             <PokemonPanel store={defenderStore} label="防御側" />
           </div>
 
-          <div className="flow-field min-w-0">
-            <FieldStateBar />
-          </div>
-
           <div className="calculator-center-flow">
             <div className="hidden lg:flex justify-center">
               <button
                 type="button"
-                onClick={swapStores}
+                onClick={handleSwap}
                 className="flex items-center gap-1.5 h-7 px-3 text-xs bg-surface-3 hover:bg-surface-2 text-fg-muted rounded-md transition-colors"
                 title="攻撃側と防御側を入れ替え"
               >
@@ -158,21 +153,13 @@ export function Calculator() {
               </button>
             </div>
 
-            <div className="flow-progression min-w-0">
-              <DamageProgressionSection defenderMaxHp={defenderMaxHp} />
-            </div>
-
-            <div className="flow-results min-w-0">
+            <div className="min-w-0">
               <DamageResultArea />
             </div>
-          </div>
 
-          <div className="flow-summary min-w-0">
-            <DamageSummaryHeader />
-          </div>
-
-          <div className="flow-sequence min-w-0">
-            <DamageSequenceSummary />
+            <div className="min-w-0">
+              <DamageProgressionSection defenderMaxHp={defenderMaxHp} />
+            </div>
           </div>
         </div>
       </div>

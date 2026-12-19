@@ -16,7 +16,7 @@ import { buildAttackPayload, type BuildAttackPayloadParams } from '@/presentatio
 import {
   substituteItemTexts, substituteBadgeText, substituteEventText, formatSubstituteProb,
 } from '@/presentation/components/results/substituteGhostText'
-import { SubstituteGhostRow } from '@/presentation/components/results/SubstituteGhostRow'
+import { AutoEffectGhostRow } from '@/presentation/components/results/AutoEffectGhostRow'
 import { DamageProgressionPanel } from '@/presentation/components/results/DamageProgressionPanel'
 import { SequenceResultPanel } from '@/presentation/components/results/SequenceResultPanel'
 import { AccumExportButton } from '@/presentation/components/results/AccumExportButton'
@@ -254,11 +254,11 @@ describe('みがわりの表示', () => {
   })
 
   it('ゴースト行: 項目が無ければ何も描画しない', () => {
-    const { container } = render(<SubstituteGhostRow items={[]} />)
+    const { container } = render(<AutoEffectGhostRow passiveItems={[]} berryItems={[]} substituteItems={[]} />)
     expect(container.innerHTML).toBe('')
   })
 
-  it('DamageProgressionPanel: みがわり行（静的な数値）とゴースト行を描画し、＋メニューから挿入できる', () => {
+  it('DamageProgressionPanel: みがわり行（静的な数値・不発条件）と自動行を描画し、＋その他メニューから挿入できる', () => {
     setupPokemon()
     const s = useProgressionStore.getState()
     s.addEventAfter(null, { kind: 'substitute', side: 'defender' })
@@ -267,11 +267,13 @@ describe('みがわりの表示', () => {
     expect(screen.getByText('🛡 みがわり（防御側）')).toBeTruthy()
     expect(screen.getByText('HP −50（最大HPの1/4）→ 身代わりHP 50')).toBeTruthy()
     expect(screen.getByText('T1')).toBeTruthy()
+    expect(screen.getByText(/HP1\/4以下・既に身代わりありは不発/)).toBeTruthy()
     expect(screen.getByText('🛡 みがわり（防御側）: 作成 100%')).toBeTruthy()
     expect(screen.getByText('🛡 みがわり（防御側）が受けた ─ 残HP 20')).toBeTruthy()
 
-    // タブ（末尾追加）から攻撃側みがわり
-    fireEvent.click(screen.getByRole('button', { name: '＋みがわり（攻撃側）' }))
+    // クイック追加の「＋その他」（末尾追加）から攻撃側みがわり
+    fireEvent.click(screen.getByRole('button', { name: /＋その他/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '＋みがわり（攻撃側）' }))
     const events = useProgressionStore.getState().events
     expect(events[events.length - 1]).toMatchObject({ kind: 'substitute', side: 'attacker' })
   })

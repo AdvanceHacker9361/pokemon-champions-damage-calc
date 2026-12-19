@@ -24,3 +24,14 @@ export function berryItemText(item: BerryGhostItem): string {
   }
   return `🍒 オボン/混乱実（${side}）+${item.amount} ─ ${parts.join(' · ')}`
 }
+
+/**
+ * きのみ行の補足（旧ツールチップの内容）。画面に直接出す。
+ * 例: `期待回復 32.9` / `連続技の途中を含む`
+ */
+export function berryItemDetails(item: BerryGhostItem): string[] {
+  const details: string[] = []
+  if (item.triggerProb > EPS) details.push(`期待回復 ${item.healExpected.toFixed(1)}`)
+  if (item.stepKind === 'multiHit') details.push('連続技の途中を含む')
+  return details
+}
