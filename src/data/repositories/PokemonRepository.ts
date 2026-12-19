@@ -1,19 +1,10 @@
+import { createNameSearch } from './nameSearch'
 import pokemonData from '@/data/json/pokemon.json'
 import megaData from '@/data/json/pokemon-mega.json'
 import type { PokemonRecord, MegaPokemonRecord } from '@/data/schemas/types'
-import { toKatakana } from '@/utils/japanese'
 
 const pokemon = pokemonData as PokemonRecord[]
 const megaPokemon = megaData as MegaPokemonRecord[]
-
-// 検索インデックス構築（ビルド時に一度だけ）
-// jpKata: ひらがな入力でもカタカナ名にマッチするよう正規化
-const searchIndex = pokemon.map(p => ({
-  id: p.id,
-  jp: p.name,
-  jpKata: toKatakana(p.name),
-  en: p.nameEn.toLowerCase(),
-}))
 
 const megaByKey = new Map(megaPokemon.map(m => [m.key, m]))
 const megaByBaseId = new Map(megaPokemon.map(m => [m.basePokemonId, m]))
@@ -30,7 +21,7 @@ for (const m of megaPokemon) {
 // メガ側の basePokemonId（ゲッコウガ=658）とは別 id の種族にも同じメガ形態を提供する。
 for (const p of pokemon) {
   if (!p.megaEvolutionKey || megasByBaseId.has(p.id)) continue
-  const shared = megaPokemon.find(m => m.key === p.megaEvolutionKey)
+  const shared = megaByKey.get(p.megaEvolutionKey)
   if (!shared) continue
   megasByBaseId.set(p.id, megasByBaseId.get(shared.basePokemonId) ?? [shared])
   if (!megaByBaseId.has(p.id)) megaByBaseId.set(p.id, shared)
@@ -50,16 +41,7 @@ export const PokemonRepository = {
   },
 
   /** JP/EN 両対応インクリメンタルサーチ（ひらがな↔カタカナ変換対応） */
-  search(query: string, limit = 20): PokemonRecord[] {
-    if (!query.trim()) return pokemon.slice(0, limit)
-    const q = query.trim()
-    const qKata = toKatakana(q)   // ひらがな入力をカタカナに正規化
-    const ql = q.toLowerCase()
-    const results = searchIndex
-      .filter(p => p.jp.includes(q) || p.jpKata.includes(qKata) || p.en.includes(ql))
-      .slice(0, limit)
-    return results.map(r => pokemon.find(p => p.id === r.id)!)
-  },
+  search: createNameSearch(pokemon, true),
 
   getMegaByKey(key: string): MegaPokemonRecord | undefined {
     return megaByKey.get(key)

@@ -2,6 +2,9 @@ import { defineConfig } from 'vitest/config'
 import { resolve } from 'path'
 
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify('test-version'),
+  },
   test: {
     environment: 'jsdom',
     globals: true,

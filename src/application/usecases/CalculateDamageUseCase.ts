@@ -70,6 +70,8 @@ export function prepareMoveForCalculation(
   return resolveShellSideArm(move, attackerStats, defenderStats)
 }
 
+const CRITICAL_BLOCKER_ABILITIES = new Set(['シェルアーマー', 'カブトアーマー'])
+
 export function executeDamageCalculation(
   rawInput: CalculateDamageInput,
 ): DamageResult {
@@ -78,7 +80,6 @@ export function executeDamageCalculation(
     ...rawInput,
     move: prepareMoveForCalculation(rawInput.move, rawInput.attacker, rawInput.defender),
   }
-  const CRITICAL_BLOCKER_ABILITIES = new Set(['シェルアーマー', 'カブトアーマー'])
   const attackerHasMoldBreaker = isMoldBreaker(input.attacker.abilityName)
   const effectiveCritical =
     input.isCritical === true && !CRITICAL_BLOCKER_ABILITIES.has(input.defender.abilityName)
@@ -155,7 +156,7 @@ export function executeDamageCalculation(
     attackerAbilityActivated: input.attacker.abilityActivated,
     attackerSupremeOverlordBoost: input.attacker.supremeOverlordBoost,
     attackerProteanStab: input.attacker.proteanStab,
-    attackerRankModifiers: input.attacker.ranks as Record<string, number>,
+    attackerRankModifiers: input.attacker.ranks,
     attackerWeight: input.attacker.weight,
     attackerChargeActive: input.attacker.chargeActive,
     attackerFlashFireBoosted: input.attacker.flashFireBoosted,

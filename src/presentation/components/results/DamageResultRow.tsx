@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { resolveSubstituteBypass } from '@/domain/calculators/SubstituteBypass'
 import type { DamageResult } from '@/domain/models/DamageResult'
 import { resolveKoVisual, koLabelText } from '@/presentation/utils/koColor'
-import { jumpToElement } from '@/presentation/hooks/jumpToElement'
 import { DamageBar } from './DamageBar'
 import {
   calcVariableMultiHitKoWithCrit,
@@ -10,8 +9,8 @@ import {
 } from '@/domain/calculators/KoProbabilityCalc'
 import { calcCritChance } from '@/domain/calculators/CritRank'
 import { computeMoveDisplaySummary } from '@/presentation/hooks/computeMoveDisplaySummary'
-import { recoilRateForMove, calcRecoilRange, recoilRateLabel } from '@/domain/calculators/RecoilCalc'
-import { calcDrainRange, drainRateLabel } from '@/domain/calculators/DrainCalc'
+import { recoilRateForMove, calcRecoilRange } from '@/domain/calculators/RecoilCalc'
+import { calcDrainRange } from '@/domain/calculators/DrainCalc'
 import { calculateHP } from '@/domain/calculators/StatCalculator'
 import { useProgressionStore } from '@/presentation/store/progressionStore'
 import { useAttackerStore, useDefenderStore } from '@/presentation/store/pokemonStore'
@@ -19,12 +18,15 @@ import { useFieldStore } from '@/presentation/store/fieldStore'
 import { MoveRepository } from '@/data/repositories/MoveRepository'
 import { resolveAttackerGrounded, resolveWeatherAwareMoveType } from '@/domain/calculators/MoveResolution'
 import type { MultiHitData } from '@/domain/models/Move'
-import { TypeBadge } from '@/presentation/components/shared/Badge'
-import type { TypeName } from '@/domain/models/Pokemon'
-import { ParentalBondTable } from './ParentalBondTable'
 import { VariableMultiHitPanel } from './VariableMultiHitPanel'
-import { SelfStatChangeButton } from './SelfStatChangeButton'
-import { buildAttackPayload } from './buildAttackPayload'
+import { MoveBadges } from './damageRow/MoveBadges'
+import { DisguiseLine, ParentalBondLine, RecoilLine, DrainLine } from './damageRow/InfoLines'
+import { RollsPanel } from './damageRow/RollsPanel'
+import { RowActions } from './damageRow/RowActions'
+import { buildRowAttackPayload } from './damageRow/buildRowAttackPayload'
+import {
+  resolveCritBadge, resolveDisguiseLabel, resolveHitRate, shouldShowPowerBadge,
+} from './damageRow/rowDerived'
 
 interface DamageResultRowProps {
   moveName: string
@@ -44,14 +46,6 @@ interface DamageResultRowProps {
   weakArmorVariableRawCritResults?: DamageResult[]
   /** シェルアームズが物理（接触）技として計算された */
   shellSideArmPhysical?: boolean
-}
-
-/** 1ロール値をKO判定色でクラス取得 */
-function rollKoClass(roll: number, hp: number): string {
-  if (roll >= hp) return 'text-danger-1 font-bold'
-  if (roll * 2 >= hp) return 'text-danger-2'
-  if (roll * 3 >= hp) return 'text-danger-3'
-  return 'text-fg-subtle'
 }
 
 export function DamageResultRow(props: DamageResultRowProps) {
@@ -99,7 +93,7 @@ export function DamageResultRow(props: DamageResultRowProps) {
   })
   const displayMoveType = moveRecord
     ? resolveWeatherAwareMoveType({
-        moveType: moveRecord.type as TypeName,
+        moveType: moveRecord.type,
         moveSpecial: moveRecord.special,
         weather,
         terrain,
@@ -116,13 +110,7 @@ export function DamageResultRow(props: DamageResultRowProps) {
   // 計算に実際に使われた基本威力（けたぐり・ジャイロボール・可変威力技等）。急所でも同値。
   const resolvedBasePower = result.basePower
   // 段階威力型は multiHit バッジ側で 20→40→60 と表示するため重複表示しない
-  const showPowerBadge =
-    moveRecord != null &&
-    multiHit?.type !== 'escalating' &&
-    resolvedBasePower > 0 &&
-    (moveRecord.special != null ||
-      (moveRecord.powerOptions?.length ?? 0) > 0 ||
-      resolvedBasePower !== moveRecord.power)
+  const showPowerBadge = shouldShowPowerBadge(moveRecord, multiHit, resolvedBasePower)
   const variableMultiHitDist = getVariableMultiHitDist(attackerAbility, attackerItem)
   const perHitResults = isCritical ? props.critPerHitResults : props.perHitResults
   const weakArmorPerHitResults = isCritical ? weakArmorCritPerHitResults : weakArmorPerHitResultsNormal
@@ -186,32 +174,18 @@ export function DamageResultRow(props: DamageResultRowProps) {
   const variableRawCritRolls = critDisplaySummary.variableRawRolls
   const weakArmorVariableRawCritRollsByHit = critDisplaySummary.weakArmorVariableRawRollsByHit
 
-  let disguiseLabel = ''
-  if (isDisguiseIntact) {
-    if (isParentalBond) disguiseLabel = 'ばけのかわ発動（親を無効 → 子ダメのみ）'
-    else if (multiHit?.type === 'escalating' && perHitResults && perHitResults.length > 1)
-      disguiseLabel = `ばけのかわ発動（1発目無効 → 残${perHitResults.length - 1}発）`
-    else if (multiHit?.type === 'fixed' && multiHit.count > 1)
-      disguiseLabel = `ばけのかわ発動（1発目無効 → 残${multiHit.count - 1}発）`
-    else if (multiHit?.type === 'variable') {
-      const minRemaining = variableMultiHitDist[0].hits - 1
-      const maxRemaining = variableMultiHitDist[variableMultiHitDist.length - 1].hits - 1
-      const remainingLabel = minRemaining === maxRemaining
-        ? `${maxRemaining}発`
-        : `${minRemaining}〜${maxRemaining}発加重`
-      disguiseLabel = `ばけのかわ発動（1発目無効 → 残${remainingLabel}）`
-    }
-    else disguiseLabel = 'ばけのかわ発動（全弾無効）'
-  }
+  const disguiseLabel = resolveDisguiseLabel({
+    isDisguiseIntact, isParentalBond, multiHit,
+    perHitCount: perHitResults?.length,
+    variableMultiHitDist,
+  })
 
-  // じゅうりょく: 命中率5/3倍、こうかくレンズ: 命中率1.1倍（最大100%）。必中技（accuracy=null）は影響なし
-  // きょけんとつげき後の防御側へは必中になるため命中率は常に100%
-  const accuracyMult = (isGravity ? 5 / 3 : 1) * (attackerItem === 'こうかくレンズ' ? 1.1 : 1)
-  const hitRate = defenderGlaiveRush
-    ? 1.0
-    : moveRecord?.accuracy != null
-      ? Math.min(1, moveRecord.accuracy / 100 * accuracyMult)
-      : 1.0
+  const hitRate = resolveHitRate({
+    defenderGlaiveRush,
+    accuracy: moveRecord?.accuracy,
+    isGravity,
+    attackerItem,
+  })
   const isAlwaysCrit = moveRecord?.alwaysCrit === true
   const critRate = isAlwaysCrit ? 1.0 : moveCritChance
 
@@ -254,77 +228,48 @@ export function DamageResultRow(props: DamageResultRowProps) {
   }
 
   function handleAddToAccum() {
-    const payload = buildAttackPayload({
+    const payload = buildRowAttackPayload({
       attackerName, moveName, isCritical, isParentalBond, isDisguiseIntact, isForcedCrit,
       hadMultiscale, multiHit, moveCritChance, variableMultiHitDist,
       rolls, rawRolls, effectiveRolls, critRollsBase, rawCritRollsBase, effectiveCritRolls,
       activeRawResult, rawCritResult: props.rawCritResult, defenderMaxHp,
       defenderGlaiveRush,
-      // ヒット別ロール（時系列でヒット間のきのみ発動を再現するため）
-      perHitRolls: perHitResults?.map(r => Array.from(r.rolls)),
-      critPerHitRolls: props.critPerHitResults?.map(r => Array.from(r.rolls)),
-      weakArmorPerHitRolls: weakArmorPerHitResults?.map(r => Array.from(r.rolls)),
-      weakArmorCritPerHitRolls: weakArmorCritPerHitResults?.map(r => Array.from(r.rolls)),
+      perHitResults,
+      critPerHitResults: props.critPerHitResults,
+      weakArmorPerHitResults,
+      weakArmorCritPerHitResults,
       weakArmorVariableRawRollsByHit,
       weakArmorVariableRawCritRollsByHit,
       // みがわり貫通（結果行のバッジと同じ resolveSubstituteBypass で解決）
       attackerAbility,
+      shellSideArmPhysical: props.shellSideArmPhysical,
     })
-    // シェルアームズの物理化は接触技になる（ゴツゴツメット等の接触判定に使う）
-    addEntry(props.shellSideArmPhysical ? { ...payload, contact: true } : payload)
+    addEntry(payload)
     setAdded(true)
     if (addedTimer.current) clearTimeout(addedTimer.current)
     addedTimer.current = setTimeout(() => setAdded(false), 1200)
   }
 
   const koVisual = resolveKoVisual(displayKoResult)
-  const critBadge = !isAlwaysCrit
-    ? critRate >= 1.0 ? { cls: 'text-danger-1', text: '確定急所' }
-      : critRate >= 0.5 ? { cls: 'text-danger-2', text: '急所1/2' }
-      : critRate >= 0.12 ? { cls: 'text-danger-3', text: '急所1/8' }
-      : null
-    : null
-
-  const chipCls = 'rounded bg-surface-3 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-fg-muted'
-  const toggleCls = (active: boolean, activeCls = 'border-accent-border text-accent') =>
-    `h-8 sm:h-7 rounded border px-2 text-xs transition-colors ${
-      active ? `bg-surface-3 font-semibold ${activeCls}` : 'border-transparent bg-surface-3 text-fg-muted hover:text-fg'
-    }`
+  const critBadge = resolveCritBadge(isAlwaysCrit, critRate)
 
   return (
     <div className="rounded-md border border-edge bg-surface-2 p-2.5">
       {/* 1行目: タイプ + 技名 + バッジ / ダメージ + KO ピル */}
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-1">
-        <div className="flex min-w-[min(100%,10rem)] flex-1 flex-wrap items-center gap-1.5">
-          {displayMoveType && <TypeBadge type={displayMoveType} size="sm" />}
-          <span className="block min-w-0 max-w-full truncate text-sm font-medium text-fg">{moveName}</span>
-          {showPowerBadge && (
-            <span className={`${chipCls} font-mono tabular-nums`}>威力{resolvedBasePower}</span>
-          )}
-          {multiHit && (
-            <span className={chipCls}>
-              {multiHit.type === 'fixed' ? `固定${multiHit.count}回`
-                : multiHit.type === 'escalating' ? multiHit.powers.join('→')
-                : attackerAbility === 'スキルリンク' ? '確定5回'
-                : attackerItem === 'いかさまダイス' ? '4〜5回'
-                : '2〜5回'}
-            </span>
-          )}
-          {moveRecord?.ignoreDefenseStages === true && (
-            <span className={chipCls} title="相手の防御・特防ランク補正（上昇・低下とも）を無視して計算します">
-              防御ランク無視
-            </span>
-          )}
-          {substituteBypass.bypass && (
-            <span className={chipCls} title={substituteBypass.detail}>みがわり貫通</span>
-          )}
-          {props.shellSideArmPhysical && (
-            <span className={chipCls} title="物理で計算した方がダメージが大きいため、物理（接触）技として計算しています">
-              物理化
-            </span>
-          )}
-          {isParentalBond && <span className={chipCls}>おやこあい</span>}
-        </div>
+        <MoveBadges
+          moveName={moveName}
+          displayMoveType={displayMoveType}
+          showPowerBadge={showPowerBadge}
+          resolvedBasePower={resolvedBasePower}
+          multiHit={multiHit}
+          attackerAbility={attackerAbility}
+          attackerItem={attackerItem}
+          moveRecord={moveRecord}
+          substituteBypass={substituteBypass}
+          shellSideArmPhysical={props.shellSideArmPhysical}
+          isParentalBond={isParentalBond}
+        />
         <div className="flex shrink-0 flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5">
           <span className="text-base font-bold tabular-nums text-fg">{displayMin}〜{displayMax}</span>
           <span className="text-xs tabular-nums text-fg-muted">
@@ -349,65 +294,22 @@ export function DamageResultRow(props: DamageResultRowProps) {
 
       {/* ばけのかわ発動ライン */}
       {isDisguiseIntact && (
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-fg-muted">
-          <span>{disguiseLabel}</span>
-          <span className="tabular-nums">
-            内訳: 固定{disguiseFlatDmg}（計算済み）
-            <span className="ml-0.5">
-              ({(disguiseFlatDmg / defenderMaxHp * 100).toFixed(1)}%)
-            </span>
-          </span>
-        </div>
+        <DisguiseLine label={disguiseLabel} flatDmg={disguiseFlatDmg} defenderMaxHp={defenderMaxHp} />
       )}
 
       {/* おやこあい内訳ライン（ばけのかわなし時のみ） */}
       {isParentalBond && !isDisguiseIntact && (
-        <div className="mt-1 text-[11px] tabular-nums text-fg-muted">
-          親: {rolls[0]}〜{rolls[rolls.length - 1]}
-          <span className="mx-1">+</span>
-          子: {childRollsArr[0]}〜{childRollsArr[childRollsArr.length - 1]}
-          <span className="ml-1">= 合算</span>
-        </div>
+        <ParentalBondLine rolls={rolls} childRolls={childRollsArr} />
       )}
 
       {/* 反動ダメージライン（反動技のみ・常時表示） */}
       {recoilRange && recoilRate !== undefined && (
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 text-[11px] tabular-nums">
-          <span className="text-danger-3">
-            反動{recoilRateLabel(recoilRate)}:
-            <span className="ml-0.5 font-semibold">{recoilRange.min}〜{recoilRange.max}</span>
-            {attackerMaxHp > 0 && (
-              <span className="ml-1 text-fg-muted">
-                ({(recoilRange.min / attackerMaxHp * 100).toFixed(1)}%〜{(recoilRange.max / attackerMaxHp * 100).toFixed(1)}%)
-              </span>
-            )}
-          </span>
-          {attackerMaxHp > 0 && (
-            <span className="text-fg-muted">
-              攻残HP {Math.max(0, attackerMaxHp - recoilRange.max)}〜{Math.max(0, attackerMaxHp - recoilRange.min)}/{attackerMaxHp}
-            </span>
-          )}
-        </div>
+        <RecoilLine range={recoilRange} rate={recoilRate} attackerMaxHp={attackerMaxHp} />
       )}
 
       {/* 吸収回復ライン（吸収技のみ・常時表示） */}
       {drainRange && drainRate !== undefined && (
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 text-[11px] tabular-nums">
-          <span className="text-success">
-            吸収{drainRateLabel(drainRate)}:
-            <span className="ml-0.5 font-semibold">+{drainRange.min}〜{drainRange.max}</span>
-            {attackerMaxHp > 0 && (
-              <span className="ml-1 text-fg-muted">
-                ({(drainRange.min / attackerMaxHp * 100).toFixed(1)}%〜{(drainRange.max / attackerMaxHp * 100).toFixed(1)}%)
-              </span>
-            )}
-          </span>
-          {attackerMaxHp > 0 && (
-            <span className="text-fg-muted">
-              攻HP回復（最大{attackerMaxHp}まで）
-            </span>
-          )}
-        </div>
+        <DrainLine range={drainRange} rate={drainRate} attackerMaxHp={attackerMaxHp} />
       )}
 
       {/* 3行目: 補足情報 + 操作 */}
@@ -421,89 +323,24 @@ export function DamageResultRow(props: DamageResultRowProps) {
           {critBadge && <span className={`ml-1 font-semibold ${critBadge.cls}`}>{critBadge.text}</span>}
         </div>
 
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
-          {isAlwaysCrit ? (
-            <span className="inline-flex h-8 items-center rounded border border-warning bg-surface-3 px-2 text-xs font-semibold text-warning sm:h-7">
-              確定急所
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setIsCritical(v => !v)}
-              aria-pressed={isCritical}
-              className={toggleCls(isCritical, 'border-warning text-warning')}
-              title="急所ダメージに切り替え"
-            >
-              急所
-            </button>
-          )}
-          {/* 使用後の自ステータス変化ボタン（りゅうせいぐん・フレアソング等: 単一） */}
-          {moveRecord?.selfStatDrop && (
-            <SelfStatChangeButton
-              key={moveRecord.selfStatDrop.stat}
-              stat={moveRecord.selfStatDrop.stat}
-              stages={moveRecord.selfStatDrop.stages}
-              attackerAbility={attackerAbility}
-              attackerRanks={attackerRanks}
-              setAttackerRank={setAttackerRank}
-            />
-          )}
-          {/* 使用後の自ステータス変化ボタン（アーマーキャノン等: 複数） */}
-          {moveRecord?.selfStatDrops?.map(({ stat, stages }) => (
-            <SelfStatChangeButton
-              key={stat}
-              stat={stat}
-              stages={stages}
-              attackerAbility={attackerAbility}
-              attackerRanks={attackerRanks}
-              setAttackerRank={setAttackerRank}
-            />
-          ))}
-          {multiHit?.type === 'variable' && (
-            <button
-              type="button"
-              onClick={() => setMultiHitExpanded(v => !v)}
-              aria-pressed={multiHitExpanded}
-              className={toggleCls(multiHitExpanded)}
-              title="連続技 KO確率"
-            >
-              {multiHitExpanded ? '▲' : '▼'}連続技
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setRollsExpanded(v => !v)}
-            aria-pressed={rollsExpanded}
-            className={toggleCls(rollsExpanded)}
-            title="16乱数を表示"
-          >
-            {rollsExpanded ? '▲' : '▼'}乱数
-          </button>
-          <button
-            type="button"
-            onClick={handleAddToAccum}
-            aria-label={`${moveName}をダメージ進行へ追加`}
-            className={`h-8 min-w-[5.25rem] rounded border px-2.5 text-xs font-medium transition-colors sm:h-7 ${
-              added
-                ? 'border-accent bg-accent-bg text-accent'
-                : 'border-accent-border bg-surface-3 text-accent hover:bg-accent-bg'
-            }`}
-          >
-            {added ? '✓ 追加済' : '+ 加算'}
-          </button>
-          {addedCount > 0 && (
-            <>
-              <span className="count-pill" aria-label={`時系列に追加済み ${addedCount}回`}>×{addedCount}</span>
-              <button
-                type="button"
-                onClick={() => jumpToElement('damage-progression')}
-                className="h-8 rounded px-1.5 text-[11px] text-accent hover:underline sm:h-7"
-              >
-                時系列へ↓
-              </button>
-            </>
-          )}
-        </div>
+        <RowActions
+          moveName={moveName}
+          moveRecord={moveRecord}
+          multiHit={multiHit}
+          isAlwaysCrit={isAlwaysCrit}
+          isCritical={isCritical}
+          onToggleCritical={() => setIsCritical(v => !v)}
+          attackerAbility={attackerAbility}
+          attackerRanks={attackerRanks}
+          setAttackerRank={setAttackerRank}
+          multiHitExpanded={multiHitExpanded}
+          onToggleMultiHit={() => setMultiHitExpanded(v => !v)}
+          rollsExpanded={rollsExpanded}
+          onToggleRolls={() => setRollsExpanded(v => !v)}
+          added={added}
+          onAdd={handleAddToAccum}
+          addedCount={addedCount}
+        />
       </div>
 
       {/* 変動連続技 KO確率パネル */}
@@ -527,75 +364,18 @@ export function DamageResultRow(props: DamageResultRowProps) {
 
       {/* 乱数展開 */}
       {rollsExpanded && (
-        <div className="mt-2 space-y-1.5 rounded bg-surface-3 p-2">
-          {/* 実効ロール */}
-          <div>
-            <div className="mb-1 text-xs text-fg-muted">
-              {isParentalBond && !isDisguiseIntact ? '合算乱数（親+子）'
-                : isDisguiseIntact && isParentalBond ? '子ダメ16乱数'
-                : isDisguiseIntact && multiHit?.type === 'variable' ? '最少残弾（1発分）16乱数'
-                : isDisguiseIntact ? '実効ダメ16乱数'
-                : '16乱数'}
-            </div>
-            <div className="grid grid-cols-4 gap-1">
-              {displayEffectiveRolls.map((r, i) => (
-                <span
-                  key={i}
-                  className={`rounded bg-surface-2 px-1 py-0.5 text-center text-xs tabular-nums ${rollKoClass(r, defenderMaxHp)}`}
-                >
-                  {r}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          {/* 段階威力型: 各発の内訳 */}
-          {multiHit?.type === 'escalating' && perHitResults && perHitResults.map((hr, idx) => (
-            <div key={idx}>
-              <div className="mb-1 text-xs text-fg-muted">
-                {idx + 1}発目（威力{(multiHit as { type: 'escalating'; powers: number[] }).powers[idx]}）
-              </div>
-              <div className="grid grid-cols-4 gap-1">
-                {Array.from(hr.rolls).map((r, i) => (
-                  <span key={i} className={`rounded bg-surface-2 px-1 py-0.5 text-center text-xs tabular-nums ${rollKoClass(r, defenderMaxHp)}`}>{r}</span>
-                ))}
-              </div>
-            </div>
-          ))}
-
-          {/* おやこあい時: 親の素ロールを参考表示 */}
-          {isParentalBond && (
-            <div>
-              <div className="mb-1 text-xs text-fg-muted">
-                親ロール（参考）
-              </div>
-              <div className="grid grid-cols-4 gap-1">
-                {rolls.map((r, i) => (
-                  <span key={i} className="rounded bg-surface-2 px-1 py-0.5 text-center text-xs tabular-nums text-fg-subtle">
-                    {r}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* おやこあい 16×16乱数表（ばけのかわなし時のみ） */}
-          {isParentalBond && !isDisguiseIntact && (
-            <div>
-              <button
-                type="button"
-                onClick={() => setPbExpanded(v => !v)}
-                aria-expanded={pbExpanded}
-                className="h-7 text-xs text-fg-muted transition-colors hover:text-fg"
-              >
-                {pbExpanded ? '▲' : '▼'} おやこあい 16×16乱数表
-              </button>
-              {pbExpanded && (
-                <ParentalBondTable rolls={rolls} childRolls={childRollsArr} defenderHp={defenderMaxHp} />
-              )}
-            </div>
-          )}
-        </div>
+        <RollsPanel
+          isParentalBond={isParentalBond}
+          isDisguiseIntact={isDisguiseIntact}
+          multiHit={multiHit}
+          displayEffectiveRolls={displayEffectiveRolls}
+          perHitResults={perHitResults}
+          rolls={rolls}
+          childRolls={childRollsArr}
+          defenderMaxHp={defenderMaxHp}
+          pbExpanded={pbExpanded}
+          onTogglePb={() => setPbExpanded(v => !v)}
+        />
       )}
     </div>
   )

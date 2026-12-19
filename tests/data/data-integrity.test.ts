@@ -12,6 +12,7 @@ import pokemonData from '@/data/json/pokemon.json'
 import megaData from '@/data/json/pokemon-mega.json'
 import movesData from '@/data/json/moves.json'
 import abilitiesData from '@/data/json/abilities.json'
+import { ITEM_TYPE_BOOSTS } from '@/domain/constants/itemTypeBoost'
 import itemsData from '@/data/json/items.json'
 import naturesData from '@/data/json/natures.json'
 import { NATURE_TABLE, getNatureModifier } from '@/domain/constants/natureModifiers'
@@ -605,6 +606,15 @@ describe('abilities.json integrity', () => {
 // アイテムデータのテスト
 // ────────────────────────────────────────────────
 describe('items.json integrity', () => {
+  it('Domain のタイプ強化表が旧表記も含めて一致する', () => {
+    const expected = new Map()
+    for (const item of items) {
+      if (!item.typeBoost) continue
+      for (const name of [item.name, ...(item.aliases ?? [])]) expected.set(name, item.typeBoost)
+    }
+    expect(ITEM_TYPE_BOOSTS).toEqual(expected)
+  })
+
   it('should have at least 30 items', () => {
     expect(items.length).toBeGreaterThanOrEqual(30)
   })
