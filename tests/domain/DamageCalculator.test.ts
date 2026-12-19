@@ -621,6 +621,34 @@ describe('DamageCalculator', () => {
       expect(gemResult.max).toBeGreaterThan(plateResult.max)
     })
 
+    it.each([
+      ['もくたん', 'ほのお', 120],
+      ['しんぴのしずく', 'みず', 120],
+      ['さざなみのおこう', 'みず', 120],
+      ['せいれいプレート', 'フェアリー', 120],
+      ['きせきのたね', 'くさ', 120],
+      ['くろいめがね', 'あく', 120],
+      ['ようせいのはね', 'フェアリー', 120],
+      ['フェアリージュエル', 'フェアリー', 130],
+      ['ノーマルジュエル', 'ノーマル', 130],
+    ] as const)('%s は一致するタイプの威力のみを補正する', (attackerItem, type, power) => {
+      const rolls = (moveType: string, basePower: number, item: string | null) => calculateDamage({
+        ...baseInput, defenderTypes: ['ノーマル'], attackerItem: item,
+        move: makePhysicalMove('テスト', moveType, basePower),
+      }).rolls
+      expect(rolls(type, 100, attackerItem)).toEqual(rolls(type, power, null))
+      expect(rolls('いわ', 100, attackerItem)).toEqual(rolls('いわ', 100, null))
+    })
+
+    it('フェアリースキンで変化した後のタイプを参照する', () => {
+      const rolls = (attackerItem: string | null) => calculateDamage({
+        ...baseInput, attackerAbility: 'フェアリースキン', attackerItem,
+        move: makeSpecialMove('ハイパーボイス', 'ノーマル', 90),
+      }).rolls
+      expect(rolls('シルクのスカーフ')).toEqual(rolls(null))
+      expect(rolls('ようせいのハネ')[0]).toBeGreaterThan(rolls(null)[0])
+    })
+
     it('メトロノームは指定倍率を最終補正として掛ける', () => {
       // Showdown の metronome（持ち物）は onModifyDamage の chainModify（最終補正）。
       // ×2.0 = 8192/4096 は modify で正確に 2 倍になるため、各ロールが補正なしのちょうど 2 倍

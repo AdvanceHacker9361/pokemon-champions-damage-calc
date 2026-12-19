@@ -139,7 +139,7 @@ export function SequenceResultPanel({ seqResult, attackerName, defenderName }: S
         </table>
       </div>
       <div className="text-[10px] leading-relaxed text-fg-faint sm:text-xs">
-        ※ 防御側撃破・攻撃側瀕死・両者生存が最終結果の内訳です。両者瀕死（反動同時死）は撃破・瀕死の両方に計上されます。残HPは両者生存マスでの範囲。被ダメは攻守を入れ替えて自動計算（火傷半減・吸収も反映）。
+        ※ 防御側撃破・攻撃側瀕死・両者生存が最終結果の内訳です。両者瀕死（反動同時死）は撃破・瀕死の両方に計上されます。表の残HPは両者が生存する場合の範囲です。被ダメ技の吸収・反動は防御側のHPに反映されます。
       </div>
     </div>
   )

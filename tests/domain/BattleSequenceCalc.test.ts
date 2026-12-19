@@ -1076,3 +1076,65 @@ describe('BattleSequenceCalc', () => {
     })
   })
 })
+
+describe('被ダメ技の使用者のHP', () => {
+  const defenderBerry = { threshold: 50, amount: 25 }
+
+  it('反動が閾値に届いた分だけ回復し、両者の相関を痛み分けまで保持する', () => {
+    const r = runBattleSequence([
+      { kind: 'incoming', dmg: [18, 20], recoil: 0.5 },
+      { kind: 'painSplit' },
+    ], 100, 100, { defenderStartHp: 60, defenderBerry })
+    expect(r.steps[0].defenderHpDist).toEqual(new Map([[51, 0.5], [75, 0.5]]))
+    expect(r.steps[1].defenderHpDist).toEqual(new Map([[66, 0.5], [77, 0.5]]))
+    expect(r.berrySummary?.defender).toEqual({ expectedTriggers: 0.5, healExpected: 12.5 })
+  })
+
+  it('みがわりの残HPで反動を制限し、防御側だけがきのみを消費する', () => {
+    const r = runBattleSequence([
+      { kind: 'substitute', side: 'attacker' },
+      { kind: 'incoming', dmg: [100], recoil: 0.5 },
+      { kind: 'incoming', dmg: [50], recoil: 0.5 },
+    ], 100, 100, { defenderStartHp: 63, defenderBerry, attackerBerry: defenderBerry })
+    expect(r.steps[1].berry?.defender.triggerProb).toBe(1)
+    expect(r.steps[1].defenderHpDist.get(75)).toBe(1)
+    expect(r.steps[2].berry?.attacker.triggerProb).toBe(1)
+    expect(r.steps[2].defenderHpDist.get(50)).toBe(1)
+  })
+
+  it('被ダメ多段の途中できのみが発動し、反動で防御側が倒れたら打ち切る', () => {
+    const r = runBattleSequence([
+      { kind: 'incoming', dmg: [20], hits: [[20], [50], [100], [200]], recoil: 0.5 },
+    ], 200, 100, { defenderStartHp: 60, defenderBerry: { ...defenderBerry, harvestChance: 1 } })
+    expect(r.steps[0].berry?.defender).toMatchObject({ triggerProb: 1, rearmProb: 0 })
+    expect(r.defenderKoProb).toBe(1)
+    expect(r.attackerFaintProb).toBe(0)
+  })
+
+  it('吸収量は相手残HPで制限し、攻撃側瀕死時点の防御側HPも累積分布に含める', () => {
+    const r = runBattleSequence([
+      { kind: 'incoming', dmg: [0, 20, 200, 40], drain: 0.5, drainBoosted: true },
+      { kind: 'defenderConst', amount: 5 },
+    ], 40, 100, { defenderStartHp: 80 })
+    expect(r.defenderHpAtAttackerFaint.get(100)).toBe(0.5)
+    expect(extractDefenderDamageDistribution(r, 100)).toEqual(new Map([[25, 0.25], [12, 0.25], [0, 0.5]]))
+  })
+
+  it('開始時点で防御側が瀕死なら吸収技で復活しない', () => {
+    const r = runBattleSequence([{ kind: 'incoming', dmg: [20], drain: 0.5 }], 100, 100, {
+      defenderStartHp: 0, defenderBerry,
+    })
+    expect(r.defenderKoProb).toBe(1)
+    expect(r.steps[0].bothAliveProb).toBe(0)
+    expect(r.berrySummary?.defender?.expectedTriggers).toBe(0)
+  })
+
+  it('致死反動ではきのみを使わず、同時瀕死を重複計上しない', () => {
+    const r = runBattleSequence([
+      { kind: 'incoming', dmg: [18, 20, 100], recoil: 0.5 },
+    ], 20, 100, { defenderStartHp: 10, defenderBerry: { threshold: 5, amount: 10 } })
+    expect(r.bothFaintProb).toBeCloseTo(2 / 3)
+    expect(r.berrySummary?.defender?.expectedTriggers).toBeCloseTo(1 / 3)
+    expect(r.steps[0].defenderHpDist.get(11)).toBeCloseTo(1 / 3)
+  })
+})

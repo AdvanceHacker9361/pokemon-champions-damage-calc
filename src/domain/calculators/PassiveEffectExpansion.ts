@@ -354,7 +354,7 @@ export function buildPassiveSchedule(
           push(schedule.perAttackByTurn, turn, makeItem(eff, turn, used, ctx))
         }
       }
-    } else if (ev.kind === 'incoming') {
+    } else if (ev.kind === 'incoming' && ev.moveName !== null) {
       const turn = Math.max(1, range.endTurn)
       for (const { eff } of sorted) {
         if (eff.timing !== 'perAttack' || eff.side !== 'defender') continue

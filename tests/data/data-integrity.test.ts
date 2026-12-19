@@ -619,6 +619,24 @@ describe('items.json integrity', () => {
     expect(errors).toHaveLength(0)
   })
 
+  it('タイプ強化とジュエルの補正値・対応タイプ・旧表記に欠落や衝突がない', () => {
+    const names = items.flatMap(item => [item.name, ...(item.aliases ?? [])])
+    expect(new Set(names).size).toBe(names.length)
+
+    const boosts = items.flatMap(({ name, calcTag, typeBoost }) =>
+      typeBoost ? [{ name, calcTag, ...typeBoost }] : [],
+    )
+    expect(boosts).toHaveLength(18 + 5 + 17 + 18) // 通常・おこう・プレート・ジュエル
+    for (const item of boosts) {
+      expect(VALID_TYPES.has(item.type), item.name).toBe(true)
+      expect(item.modifier, item.name).toBe(item.calcTag.endsWith('-gem') ? 5325 : 4915)
+    }
+    for (const modifier of [4915, 5325]) {
+      const types = boosts.filter(item => item.modifier === modifier).map(item => item.type)
+      expect(new Set(types)).toEqual(VALID_TYPES)
+    }
+  })
+
   it('should include essential damage calc items', () => {
     const calcTags = new Set(items.map(i => i.calcTag))
     const required = ['life-orb', 'choice-band', 'choice-specs', 'choice-scarf', 'focus-sash', 'assault-vest']

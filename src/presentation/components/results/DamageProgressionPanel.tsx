@@ -104,7 +104,8 @@ export function DamageProgressionPanel({ defenderMaxHp }: DamageProgressionPanel
   )
   // きのみ（オボン/混乱実）の発動行。発動はエンジン内の乱数依存なので、シミュレーション結果の
   // ステップ統計から「そのイベント中に発動した確率」として読み取り専用で表示する
-  const { berryRowsByEventId, substituteRowsByEventId } = useBattleSequence()
+  const { berryRowsByEventId, substituteRowsByEventId, resolved } = useBattleSequence()
+  const incomingEffects = new Map(resolved.filter(r => r.incomingEffects).map(r => [r.event.id, r.incomingEffects]))
   const hasGhostRows =
     passiveSchedule.start.length > 0 ||
     passiveSchedule.trailing.length > 0 ||
@@ -292,6 +293,7 @@ export function DamageProgressionPanel({ defenderMaxHp }: DamageProgressionPanel
             <Fragment key={ev.id}>
               <EventRow
                 ev={ev}
+                incomingEffects={incomingEffects.get(ev.id)}
                 idx={idx}
                 total={events.length}
                 isHighlighted={highlightedEventIds.has(ev.id)}

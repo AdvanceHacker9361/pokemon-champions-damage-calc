@@ -39,6 +39,7 @@ export interface EventRowProps {
   onUpdate: (patch: Partial<ProgressionEvent>) => void
   /** きょけんとつげき後の状態によるこの行のダメージ補正（倍率・2倍状態か） */
   glaiveRush?: GlaiveRushScale
+  incomingEffects?: string
 }
 
 type TimelineRowTone = 'attack' | 'accent' | 'warning' | 'success' | 'default'
@@ -115,7 +116,7 @@ export function EventRow({
   attackerMaxHp, defenderMaxHp, defenderMoveOptions,
   attackerMegaOptions, defenderMegaOptions,
   onSetAttackUsages, onRemove, onMoveUp, onMoveDown, onInsertAfter, onUpdate,
-  glaiveRush,
+  glaiveRush, incomingEffects,
 }: EventRowProps) {
   const rowProps = { idx, total, isHighlighted, insertCtx, onInsertAfter, onMoveUp, onMoveDown, onRemove }
 
@@ -185,6 +186,7 @@ export function EventRow({
             <option value="">{hasMoveOptions ? '技を選択' : '防御側の技未設定'}</option>
             {defenderMoveOptions.map(m => <option key={m} value={m}>{m}</option>)}
           </select>
+          {incomingEffects && <span className="text-xs text-fg-muted">{incomingEffects}</span>}
           {!hasMoveOptions && (
             <span className="text-[10px] text-fg-faint">
               防御側の「攻撃側被ダメ用の技」から追加

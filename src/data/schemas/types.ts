@@ -76,6 +76,10 @@ export interface ItemRecord {
   nameEn: string
   calcTag: string
   description?: string
+  /** 保存済みセッション・登録ビルドの旧表記 */
+  aliases?: string[]
+  /** 威力補正（4096 基準。タイプ強化 4915、ジュエル 5325） */
+  typeBoost?: { type: TypeName; modifier: number }
 }
 
 export interface NatureRecord {

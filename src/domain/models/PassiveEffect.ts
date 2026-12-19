@@ -569,6 +569,8 @@ export interface TurnEventLike {
   id: string
   kind: string
   usages?: number
+  /** incoming の技が未選択なら null。攻撃後の効果を保留する。 */
+  moveName?: string | null
   /**
    * 固定化イベントのメタ情報（固定化元の自動項目の適用ターン・order・タイミング）。
    * 部分固定化後に残った常時効果のターン末項目を、固定化行と `order` どおりに

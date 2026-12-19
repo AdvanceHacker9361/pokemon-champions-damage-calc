@@ -17,6 +17,7 @@
  *   両側それぞれ独立のきのみ状態（消費フラグ + はんすう cud カウント）を状態キーへ packing する。
  */
 
+import { calcRecoilDamage } from '@/domain/calculators/RecoilCalc'
 import { calcDrainHeal } from '@/domain/calculators/DrainCalc'
 
 /** ダメージ分布: 一様ロール配列、または事前計算済み (ダメージ→確率) Map */
@@ -69,6 +70,9 @@ export type SeqEvent =
   | {
       kind: 'incoming'
       dmg: DmgDist
+      /** 多段の場合は dmg の代わりに各ヒットを順に処理。反撃自体はターンを進めない。 */
+      hits?: DmgDist[]
+      hitCountDist?: { hits: number; prob: number }[]
       drain?: number
       recoil?: number
       drainBoosted?: boolean
@@ -183,6 +187,8 @@ export interface BerrySummarySide {
 
 export interface BattleSequenceResult {
   steps: SeqStepResult[]
+  /** 攻撃側だけが瀕死になった時点で確定した防御側残HPの分布（累積表示用） */
+  defenderHpAtAttackerFaint: Map<number, number>
   /** 防御側撃破確率（シーケンス完了時点までの累積、両者瀕死を含む） */
   defenderKoProb: number
   /** 攻撃側瀕死確率（シーケンス完了時点までの累積、両者瀕死を含む） */
@@ -474,115 +480,49 @@ export function runBattleSequence(
   type LiveSink = (
     a: number, d: number, dState: number, aState: number, dSub: number, aSub: number, p: number,
   ) => void
-  interface HitMods { drain?: number; recoil?: number; drainBoosted?: boolean; bypassSubstitute?: boolean }
-
-  /**
-   * 攻撃側の技1ヒット（ロール r、確率質量 mass）を状態 (a, d, dState, aState, dSub, aSub) に適用する。
-   * `attack` と `multiHit` の各ヒットで共有。判定順:
-   *   1. 防御側に身代わりがあり（dSub>0）、貫通しない技なら身代わりが受ける:
-   *      dealt = min(r, dSub)、身代わりHP -= dealt（0 で消滅、あふれ分は捨てる）。防御側HPは不変で
-   *      撃破もきのみ判定も起きない。吸収/反動は dealt 基準で攻撃側HPへ反映（反動で瀕死はありうる）。
-   *   2. それ以外は本体へ: 吸収/反動は実ダメ（防御側残HPでクランプ）基準。撃破・瀕死は終端バケツへ吸収し、
-   *      生存時は両側のきのみ判定を通して sink へ流す。
-   */
-  function applyAttackRoll(
-    a: number, d: number, dState: number, aState: number, dSub: number, aSub: number,
-    mass: number, r: number, mods: HitMods, sink: LiveSink,
-  ): void {
-    if (dSub > 0 && mods.bypassSubstitute !== true) {
-      const dealt = Math.min(r, dSub)
-      const nSub = dSub - dealt
-      if (nSub === 0) subD.brokenProb += mass
-      let na = a
-      if (mods.drain && mods.drain > 0 && dealt > 0) {
-        na = clamp(a + calcDrainHeal(dealt, mods.drain, mods.drainBoosted), 0, attackerMaxHp)
-      }
-      if (mods.recoil && mods.recoil > 0 && dealt > 0) {
-        na -= Math.max(1, Math.round(dealt * mods.recoil))
-      }
-      if (na <= 0) {
-        faintProb += mass
-        return
-      }
-      const ta = afterAttackerHpChange(a, na, aState, mass)
-      sink(ta.a, d, dState, ta.state, nSub, aSub, mass)
-      return
-    }
-    const nd0 = d - r
-    // 吸収: 実際に与えたダメージ（防御側残HPでクランプ）に応じて攻撃側が回復
-    let na = a
-    const actual = Math.min(r, d)
-    if (mods.drain && mods.drain > 0) {
-      if (actual > 0) {
-        na = clamp(a + calcDrainHeal(actual, mods.drain, mods.drainBoosted), 0, attackerMaxHp)
-      }
-    }
-    if (mods.recoil && mods.recoil > 0 && actual > 0) {
-      na -= Math.max(1, Math.round(actual * mods.recoil))
-    }
-    if (nd0 <= 0) {
-      // 防御側撃破。反動で攻撃側も同時に瀕死しうる（Gen9: 反動は相手を倒しても適用）
-      if (na <= 0) bothFaint += mass
-      else koProb += mass
-      return
-    }
-    if (na <= 0) {
-      faintProb += mass
-      return
-    }
-    const t = triggerD(nd0, dState, mass)
-    const ta = afterAttackerHpChange(a, na, aState, mass)
-    sink(ta.a, t.d, t.state, ta.state, dSub, aSub, mass)
+  const defenderHpAtAttackerFaint = new Map<number, number>()
+  function recordAttackerFaint(d: number, mass: number) {
+    faintProb += mass
+    defenderHpAtAttackerFaint.set(d, (defenderHpAtAttackerFaint.get(d) ?? 0) + mass)
   }
 
-  /**
-   * 防御側の技1ロール（被ダメ）を適用する。applyAttackRoll と対称:
-   * 攻撃側に身代わりがあり貫通しないなら身代わりが受け（攻撃側HP不変・瀕死なし・きのみ判定なし）、
-   * 吸収/反動は dealt 基準で防御側HPへ反映する。
-   */
-  function applyIncomingRoll(
+  type HitEvent = Extract<SeqEvent, { kind: 'attack' | 'multiHit' | 'incoming' }>
+
+  /** 攻守共通の1ヒット。身代わりへの実ダメージも吸収・反動の対象になる。 */
+  function applyRoll(
     a: number, d: number, dState: number, aState: number, dSub: number, aSub: number,
-    mass: number, r: number, ev: Extract<SeqEvent, { kind: 'incoming' }>, sink: LiveSink,
+    mass: number, r: number, ev: HitEvent, sink: LiveSink,
   ): void {
-    if (aSub > 0 && ev.bypassSubstitute !== true) {
-      const dealt = Math.min(r, aSub)
-      const nSub = aSub - dealt
-      if (nSub === 0) subA.brokenProb += mass
-      let nd = d
-      if (ev.drain && ev.drain > 0 && dealt > 0) {
-        nd = clamp(d + calcDrainHeal(dealt, ev.drain, ev.drainBoosted), 0, defenderMaxHp)
-      }
-      if (ev.recoil && ev.recoil > 0 && dealt > 0) {
-        nd -= Math.max(1, Math.round(dealt * ev.recoil))
-      }
-      if (nd <= 0) {
-        koProb += mass
-        return
-      }
-      sink(a, nd, dState, aState, dSub, nSub, mass)
-      return
-    }
-    const na = a - r
-    // 吸収: 相手（防御側）が被ダメに応じて回復（HP上昇なのできのみは発動しない）
-    let nd = d
-    const actual = Math.min(r, a)
-    if (ev.drain && ev.drain > 0) {
-      if (actual > 0) {
-        nd = clamp(d + calcDrainHeal(actual, ev.drain, ev.drainBoosted), 0, defenderMaxHp)
+    const incoming = ev.kind === 'incoming'
+    const targetSub = incoming ? aSub : dSub
+    const hitSub = targetSub > 0 && !ev.bypassSubstitute
+    const dealt = Math.min(r, hitSub ? targetSub : incoming ? a : d)
+    if (hitSub) {
+      if (incoming) aSub -= dealt
+      else dSub -= dealt
+      if (dealt === targetSub) {
+        const stats = incoming ? subA : subD
+        stats.brokenProb += mass
       }
     }
-    if (ev.recoil && ev.recoil > 0 && actual > 0) {
-      nd -= Math.max(1, Math.round(actual * ev.recoil))
-    }
-    if (na <= 0) {
-      // 攻撃側瀕死。防御側が自分の反動で同時に瀕死しうる
-      if (nd <= 0) bothFaint += mass
-      else faintProb += mass
-    } else if (nd <= 0) koProb += mass
-    else {
-      const ta = afterAttackerHpChange(a, na, aState, mass)
-      sink(ta.a, nd, dState, ta.state, dSub, aSub, mass)
-    }
+
+    const userHp = incoming ? d : a
+    const userMax = incoming ? defenderMaxHp : attackerMaxHp
+    const heal = ev.drain ? calcDrainHeal(dealt, ev.drain, ev.drainBoosted) : 0
+    const recoil = ev.recoil ? calcRecoilDamage(dealt, ev.recoil) : 0
+    const after = Math.min(userMax, userHp + heal) - recoil
+    const bodyDamage = hitSub ? 0 : dealt
+    const na = incoming ? a - bodyDamage : after
+    const nd = incoming ? after : d - bodyDamage
+
+    // 反動を含めた両者のHPを確定してから終端判定。生き残った側のきのみも集計する。
+    const td = nd < d ? triggerD(nd, dState, mass) : { d: nd, state: dState }
+    const ta = afterAttackerHpChange(a, na, aState, mass)
+    if (td.d <= 0) {
+      if (ta.a <= 0) bothFaint += mass
+      else koProb += mass
+    } else if (ta.a <= 0) recordAttackerFaint(td.d, mass)
+    else sink(ta.a, td.d, td.state, ta.state, dSub, aSub, mass)
   }
 
   /**
@@ -592,7 +532,8 @@ export function runBattleSequence(
    */
   function applyMultiHit(
     src: Map<number, number>,
-    ev: Extract<SeqEvent, { kind: 'multiHit' }>,
+    ev: Extract<HitEvent, { kind: 'multiHit' | 'incoming' }>,
+    hits: DmgDist[],
     sink: LiveSink,
   ): void {
     const hcd = ev.hitCountDist
@@ -612,7 +553,7 @@ export function runBattleSequence(
       flush(cur, p0)
       cur = scaleMap(cur, 1 - p0)
     }
-    for (let k = 0; k < ev.hits.length && cur.size > 0; k++) {
+    for (let k = 0; k < hits.length && cur.size > 0; k++) {
       const next = new Map<number, number>()
       const addNext: LiveSink = (na, nd, nds, nas, ndSub, naSub, q) => {
         const nk = enc(na, nd, nds, nas, ndSub, naSub)
@@ -620,11 +561,11 @@ export function runBattleSequence(
       }
       for (const [key, q] of cur) {
         const st = dec(key)
-        for (const [r, rp] of iterDist(ev.hits[k])) {
-          applyAttackRoll(st.a, st.d, st.dState, st.aState, st.dSub, st.aSub, q * rp, r, ev, addNext)
+        for (const [r, rp] of iterDist(hits[k])) {
+          applyRoll(st.a, st.d, st.dState, st.aState, st.dSub, st.aSub, q * rp, r, ev, addNext)
         }
       }
-      const isLast = k === ev.hits.length - 1
+      const isLast = k === hits.length - 1
       const pStop = isLast ? 1 : stopRatio(hcd, k + 1, pAtLeast)
       flush(next, pStop)
       cur = scaleMap(next, 1 - pStop)
@@ -637,7 +578,11 @@ export function runBattleSequence(
   // 初期状態でも HP ≤ threshold ならきのみを即発動
   const initD = triggerD(d0, 0, 1)
   const initA = triggerA(a0, 0, 1)
-  let joint = new Map<number, number>([[enc(initA.a, initD.d, initD.state, initA.state), 1]])
+  let joint = new Map<number, number>()
+  if (a0 === 0 && d0 === 0) bothFaint = 1
+  else if (a0 === 0) recordAttackerFaint(initD.d, 1)
+  else if (d0 === 0) koProb = 1
+  else joint.set(enc(initA.a, initD.d, initD.state, initA.state), 1)
   const steps: SeqStepResult[] = []
 
   for (let i = 0; i < events.length; i++) {
@@ -661,22 +606,18 @@ export function runBattleSequence(
     }
 
     // 連続技はヒット単位の連鎖DPをイベント単位で適用（マス単位の switch は通らない）
-    if (ev.kind === 'multiHit') applyMultiHit(joint, ev, addLive)
+    const multi = ev.kind === 'multiHit' || (ev.kind === 'incoming' && !!ev.hits?.length)
+    if (multi && ev.hits) applyMultiHit(joint, ev, ev.hits, addLive)
 
     for (const [key, p] of joint) {
-      if (ev.kind === 'multiHit') break
+      if (multi) break
       const { a, d, dState, aState, dSub, aSub } = dec(key)
 
       switch (ev.kind) {
-        case 'attack': {
-          for (const [r, rp] of iterDist(ev.dmg)) {
-            applyAttackRoll(a, d, dState, aState, dSub, aSub, p * rp, r, ev, addLive)
-          }
-          break
-        }
+        case 'attack':
         case 'incoming': {
           for (const [r, rp] of iterDist(ev.dmg)) {
-            applyIncomingRoll(a, d, dState, aState, dSub, aSub, p * rp, r, ev, addLive)
+            applyRoll(a, d, dState, aState, dSub, aSub, p * rp, r, ev, addLive)
           }
           break
         }
@@ -744,7 +685,7 @@ export function runBattleSequence(
         }
         case 'attackerConst': {
           const na = a - ev.amount
-          if (na <= 0) faintProb += p
+          if (na <= 0) recordAttackerFaint(d, p)
           else {
             const ta = afterAttackerHpChange(a, na, aState, p)
             addLive(ta.a, d, dState, ta.state, dSub, aSub, p)
@@ -785,7 +726,7 @@ export function runBattleSequence(
             const actual = Math.min(ev.amount, a)
             const na = a - actual
             const nd = clamp(d + actual, 0, defenderMaxHp)
-            if (na <= 0) faintProb += p
+            if (na <= 0) recordAttackerFaint(nd, p)
             else {
               const ta = afterAttackerHpChange(a, na, aState, p)
               addLive(ta.a, nd, dState, ta.state, dSub, aSub, p) // 防御側はHP上昇なのできのみは発動しない
@@ -895,6 +836,7 @@ export function runBattleSequence(
   const attackerFaintProb = faintProb + bothFaint
   const result: BattleSequenceResult = {
     steps,
+    defenderHpAtAttackerFaint,
     defenderKoProb: Math.min(1, koProb + bothFaint),
     attackerFaintProb: Math.min(1, attackerFaintProb),
     bothFaintProb: Math.min(1, bothFaint),
@@ -917,8 +859,7 @@ export function runBattleSequence(
  * - 生存マス: ダメージ = defenderMaxHp - 残HP
  * - 撃破マス (koProb): しきい値 defenderMaxHp に集約（オーバーキルの裾は畳む = 簡潔優先）
  *
- * 攻撃側生存マス（faint なし前提＝総合累積）の防御側周辺分布を使う。
- * @returns ダメージ値 -> 確率 の Map（総和は live + ko = 1、faint=0 の前提）
+ * 攻撃側だけが瀕死になった分は、その時点の防御側残HPで集約する。
  */
 export function extractDefenderDamageDistribution(
   result: BattleSequenceResult,
@@ -931,6 +872,10 @@ export function extractDefenderDamageDistribution(
       const dmg = defenderMaxHp - hp
       out.set(dmg, (out.get(dmg) ?? 0) + p)
     }
+  }
+  for (const [hp, p] of result.defenderHpAtAttackerFaint) {
+    const dmg = defenderMaxHp - hp
+    out.set(dmg, (out.get(dmg) ?? 0) + p)
   }
   if (result.defenderKoProb > 0) {
     out.set(defenderMaxHp, (out.get(defenderMaxHp) ?? 0) + result.defenderKoProb)

@@ -8,6 +8,7 @@
  *
  * 導出規則（Gen 9）:
  *   - 持ち物 いのちのたま → `lifeOrb`（その側の攻撃ごとに 1/10 反動）
+ *   - 相手のゴツゴツメット → 接触技を使った側に 1/6 ダメージ
  *   - 持ち物 たべのこし   → `leftovers`（毎ターン末 1/16 回復）
  *   - 持ち物 くろいヘドロ → どくタイプ: `blackSludge`（1/16 回復）/ それ以外: `blackSludgeDamage`（1/8 ダメ）
  *   - 状態 やけど        → `burn`（毎ターン末 1/16。特性 たいねつ なら 1/32）
@@ -77,7 +78,7 @@ function fromPreset(side: PassiveSide, presetKey: string, origin: PassiveOrigin)
 }
 
 /** 片側分の導出（持ち物 → 状態異常 の順） */
-function deriveForSide(side: PassiveSide, s: ImpliedSideState): PassiveEffect[] {
+function deriveForSide(side: PassiveSide, s: ImpliedSideState, opponent: ImpliedSideState): PassiveEffect[] {
   const out: PassiveEffect[] = []
   const magicGuard = s.ability === MAGIC_GUARD
 
@@ -95,6 +96,10 @@ function deriveForSide(side: PassiveSide, s: ImpliedSideState): PassiveEffect[] 
       break
     default:
       break
+  }
+
+  if (opponent.item === 'ゴツゴツメット' && !magicGuard && s.ability !== 'えんかく') {
+    out.push(fromPreset(side, 'rockyHelmet', 'item'))
   }
 
   // --- 状態異常 ---
@@ -121,8 +126,8 @@ function deriveForSide(side: PassiveSide, s: ImpliedSideState): PassiveEffect[] 
 /** 攻守のパネル状態から常時効果を導出する（攻撃側 → 防御側の順） */
 export function deriveImpliedPassiveEffects(input: ImpliedPassiveInput): PassiveEffect[] {
   return [
-    ...deriveForSide('attacker', input.attacker),
-    ...deriveForSide('defender', input.defender),
+    ...deriveForSide('attacker', input.attacker, input.defender),
+    ...deriveForSide('defender', input.defender, input.attacker),
   ]
 }
 

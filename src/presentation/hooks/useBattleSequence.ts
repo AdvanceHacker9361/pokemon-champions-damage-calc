@@ -10,6 +10,8 @@ import {
   hasSequenceImpact,
   type ProgressionEvent,
 } from '@/presentation/store/progressionStore'
+import { calculateMoveResults } from '@/application/usecases/CalculateMoveResultsUseCase'
+import { getVariableMultiHitDist } from '@/domain/calculators/KoProbabilityCalc'
 import { executeDamageCalculation, type PokemonBattleState } from '@/application/usecases/CalculateDamageUseCase'
 import { MoveRepository } from '@/data/repositories/MoveRepository'
 import { calculateHP } from '@/domain/calculators/StatCalculator'
@@ -52,6 +54,8 @@ export interface ResolvedEvent {
   turn?: number
   /** きょけんとつげき後の状態により、このイベントのダメージが自動で2倍になったか */
   glaiveRushDoubled?: boolean
+  /** 被ダメ技の発数・吸収・反動の表示 */
+  incomingEffects?: string
 }
 
 /** タイムラインに描画するきのみ発動の読み取り専用行（1ステップ・片側ぶん） */
@@ -285,7 +289,7 @@ export function useBattleSequence(): BattleSequenceComputed {
 
     // 防御側の技（攻守入替）で攻撃側への被ダメロールを算出
     // glaiveRushVulnerable: 攻撃側が きょけんとつげき 使用後（攻守入替後は「防御側」が攻撃側）
-    function incomingRolls(moveName: string, crit: boolean, glaiveRushVulnerable: boolean): number[] | null {
+    function incomingRolls(moveName: string, crit: boolean, glaiveRushVulnerable: boolean) {
       const move = MoveRepository.findByName(moveName)
       if (!move || move.category === '変化') return null
 
@@ -296,17 +300,45 @@ export function useBattleSequence(): BattleSequenceComputed {
         m = { ...m, power: powerOverride }
       }
 
+      const target = glaiveRushVulnerable ? { ...seqAttacker, glaiveRushVulnerable: true } : seqAttacker
       try {
-        const res = executeDamageCalculation({
-          attacker: seqDefender,
-          defender: glaiveRushVulnerable
-            ? { ...seqAttacker, glaiveRushVulnerable: true }
-            : seqAttacker,
-          move: m,
-          field: battleField,
-          isCritical: crit || m.alwaysCrit === true,
+        const multi = m.multiHit
+        if (!multi) {
+          const res = executeDamageCalculation({
+            attacker: seqDefender, defender: target, move: m, field: battleField,
+            isCritical: crit || m.alwaysCrit === true,
+          })
+          return { dmg: Array.from(res.rolls) }
+        }
+
+        // 与ダメと同じ初撃補正・段階威力・防御ランク変化を使い、1使用を1イベントで渡す。
+        const [row] = calculateMoveResults({
+          attacker: {
+            ...seqDefender, moves: [moveName, null, null, null],
+            movePowers: [powerOverride, null, null, null],
+          },
+          defender: target, field: battleField,
         })
-        return Array.from(res.rolls)
+        if (!row) return null
+        const first = crit ? row.critResult : row.result
+        const raw = (crit ? row.rawCritResult : row.rawResult) ?? first
+        const perHit = crit
+          ? row.critPerHitResults ?? row.weakArmorCritPerHitResults
+          : row.perHitResults ?? row.weakArmorPerHitResults
+        const tail = crit ? row.weakArmorVariableRawCritResults : row.weakArmorVariableRawResults
+        let hitCountDist
+        let count: number
+        if (multi.type === 'variable') {
+          hitCountDist = getVariableMultiHitDist(seqDefender.abilityName, seqDefender.itemName)
+          count = Math.max(...hitCountDist.map(d => d.hits))
+        } else {
+          count = multi.type === 'fixed' ? multi.count : multi.powers.length
+        }
+        const hits = Array.from({ length: count }, (_, i) => {
+          const hit = perHit?.[i] ?? (i === 0 ? first : i === 1 ? raw : tail?.[i - 2] ?? raw)
+          return Array.from(hit.rolls)
+        })
+        return { dmg: hits[0], hits, hitCountDist }
       } catch {
         return null
       }
@@ -451,10 +483,13 @@ export function useBattleSequence(): BattleSequenceComputed {
           const drain = move?.drain
           const drainBoosted = seqDefender.itemName === 'おおきなねっこ'
           const recoil = recoilRateForMove(move, seqDefender.abilityName)
-          const drainTag = drain ? `（相手吸収${Math.round(drain * 100)}%）` : ''
-          const recoilTag = recoil ? `（相手反動${Math.round(recoil * 100)}%）` : ''
+          const drainTag = drain ? `（防御側吸収${Math.round(drain * 100)}%${drainBoosted ? '・おおきなねっこ' : ''}）` : ''
+          const recoilTag = recoil ? `（防御側反動${Math.round(recoil * 100)}%）` : ''
           const glaiveTag = incomingDoubled ? '（被ダメ2倍）' : ''
-          const label = `攻撃側被ダメ ${ev.moveName}${ev.crit ? '（急所）' : ''}${glaiveTag}${drainTag}${recoilTag}`
+          const minHits = rolls.hitCountDist?.[0].hits ?? rolls.hits?.length
+          const hitTag = rolls.hits
+            ? `（${minHits === rolls.hits.length ? '' : minHits + '〜'}${rolls.hits.length}発）` : ''
+          const label = `攻撃側被ダメ ${ev.moveName}${hitTag}${ev.crit ? '（急所）' : ''}${glaiveTag}${drainTag}${recoilTag}`
           // みがわり貫通: その時点（メガシンカ前後）の防御側の実効特性と技で判定
           const bypass = move
             ? resolveSubstituteBypass({ attackerAbility: seqDefender.abilityName, move })
@@ -463,10 +498,13 @@ export function useBattleSequence(): BattleSequenceComputed {
             stepBypassReasons.set(seqEvents.length, bypass.reason === 'sound' ? '音技' : seqDefender.abilityName)
           }
           pushSeq({
-            kind: 'incoming', dmg: rolls, drain, drainBoosted, recoil,
+            kind: 'incoming', ...rolls, drain, drainBoosted, recoil,
             ...(bypass.bypass ? { bypassSubstitute: true } : {}),
           }, label)
-          resolved.push({ event: ev, label, glaiveRushDoubled: incomingDoubled })
+          resolved.push({
+            event: ev, label, glaiveRushDoubled: incomingDoubled,
+            incomingEffects: hitTag + drainTag + recoilTag,
+          })
           // 防御側が もえつきる・でんこうそうげき を使った後は、防御側の以降の技でタイプ一致が消える
           seqDefender = afterTypeLossMove(seqDefender, ev.moveName)
           break

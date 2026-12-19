@@ -1,3 +1,4 @@
+import { ItemRepository } from '@/data/repositories/ItemRepository'
 import type { ComputedStats, TypeName, Weather, StatusCondition } from '@/domain/models/Pokemon'
 import type { MoveData } from '@/domain/models/Move'
 import type { BattleField } from '@/domain/models/BattleField'
@@ -319,38 +320,6 @@ export function chainModifiers(mods: readonly number[]): number {
   return m
 }
 
-/** タイプ強化アイテム（各種 4915/4096 ≒ 1.2倍、威力段階） */
-const TYPE_BOOST_ITEMS: Record<string, TypeName> = {
-  'シルクのスカーフ': 'ノーマル',
-  'もくたん': 'ほのお', 'しんぴのしずく': 'みず', 'じしゃく': 'でんき',
-  'きせきのタネ': 'くさ', 'きせきのたね': 'くさ', 'とけないこおり': 'こおり', 'くろおび': 'かくとう',
-  'どくバリ': 'どく', 'やわらかいすな': 'じめん', 'するどいくちばし': 'ひこう',
-  'まがったスプーン': 'エスパー', 'ぎんのこな': 'むし', 'かたいいし': 'いわ',
-  'のろいのおふだ': 'ゴースト', 'りゅうのキバ': 'ドラゴン', 'くろいメガネ': 'あく', 'くろいめがね': 'あく',
-  'メタルコート': 'はがね', 'ようせいのハネ': 'フェアリー',
-  // 旧表記（誤記）。既存の保存済みセッション/登録ビルド互換のためレガシーエイリアスとして維持
-  'ようせいのはね': 'フェアリー',
-  'さざなみのおこう': 'みず', 'うしおのおこう': 'みず',
-  'おはなのおこう': 'くさ', 'がんせきおこう': 'いわ', 'あやしいおこう': 'エスパー',
-  'ひのたまプレート': 'ほのお', 'しずくプレート': 'みず', 'いかずちプレート': 'でんき',
-  'みどりのプレート': 'くさ', 'つららのプレート': 'こおり', 'こぶしのプレート': 'かくとう',
-  'もうどくプレート': 'どく', 'だいちのプレート': 'じめん', 'あおぞらプレート': 'ひこう',
-  'ふしぎのプレート': 'エスパー', 'たまむしプレート': 'むし', 'がんせきプレート': 'いわ',
-  'もののけプレート': 'ゴースト', 'りゅうのプレート': 'ドラゴン', 'こわもてプレート': 'あく',
-  'こうてつプレート': 'はがね', 'せいれいプレート': 'フェアリー',
-}
-
-/** ジュエル（5325/4096 ≒ 1.3倍、威力段階） */
-const TYPE_GEM_ITEMS: Record<string, TypeName> = {
-  'ノーマルジュエル': 'ノーマル',
-  'ほのおのジュエル': 'ほのお', 'みずのジュエル': 'みず', 'でんきのジュエル': 'でんき',
-  'くさのジュエル': 'くさ', 'こおりのジュエル': 'こおり', 'かくとうジュエル': 'かくとう',
-  'どくのジュエル': 'どく', 'じめんのジュエル': 'じめん', 'ひこうのジュエル': 'ひこう',
-  'エスパージュエル': 'エスパー', 'むしのジュエル': 'むし', 'いわのジュエル': 'いわ',
-  'ゴーストジュエル': 'ゴースト', 'ドラゴンジュエル': 'ドラゴン', 'あくのジュエル': 'あく',
-  'はがねのジュエル': 'はがね', 'ようせいジュエル': 'フェアリー', 'フェアリージュエル': 'フェアリー',
-}
-
 /** そうだいしょう: 倒れた味方の数 → 威力補正（Showdown `supremeoverlord` の powMod） */
 const SUPREME_OVERLORD_MODS = [4096, 4506, 4915, 5325, 5734, 6144] as const
 
@@ -456,10 +425,9 @@ function collectBasePowerMods(input: DamageCalcInput, basePower: number, ctx: Po
   // 持ち物（攻撃側）: ジュエル 5325 / タイプ強化 4915 / ちからのハチマキ・ものしりメガネ 4505 /
   // パンチグローブ 4506
   if (attackerItem) {
-    if (TYPE_GEM_ITEMS[attackerItem] === moveType) {
-      mods.push(5325)
-    } else if (TYPE_BOOST_ITEMS[attackerItem] === moveType) {
-      mods.push(4915)
+    const boost = ItemRepository.findByName(attackerItem)?.typeBoost
+    if (boost?.type === moveType) {
+      mods.push(boost.modifier)
     } else if ((attackerItem === 'ちからのハチマキ' && move.category === '物理') ||
                (attackerItem === 'ものしりメガネ' && move.category === '特殊')) {
       mods.push(4505)
