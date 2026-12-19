@@ -118,73 +118,24 @@ describe('PassiveCatalog（定数ダメ / 回復タブ）', () => {
     expect(effects().map(e => e.kind)).toEqual(['recover'])
   })
 
-  it('回復タブ: きのみサブタブは防御側の BerryConfig を編集する', () => {
+  it('回復タブ: サブタブは 割合 / 固定値 のみ（単発・きのみは無い）', () => {
     renderRecoverTab()
-    fireEvent.click(screen.getByRole('button', { name: 'きのみ' }))
-    fireEvent.change(screen.getByLabelText('きのみ回復量'), { target: { value: '40' } })
-    fireEvent.change(screen.getByLabelText('きのみ発動しきい値（%）'), { target: { value: '25' } })
-
-    const store = useProgressionStore.getState()
-    expect(store.defenderBerry).toMatchObject({ amount: 40, thresholdPct: 25 })
-    expect(store.attackerBerry.amount).toBe(0)
+    expect(screen.getByRole('button', { name: '割合' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '固定値' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '単発' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'きのみ' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('きのみ回復量')).not.toBeInTheDocument()
+    expect(screen.getByTestId('passive-row-leftovers')).toBeInTheDocument()
   })
 
-  it('回復タブ: 攻撃側を選ぶと きのみ編集対象が attackerBerry になる', () => {
+  it('割合の行に丸め方式を常時表示する（たべのこし: 切り捨て・最低1）', () => {
     renderRecoverTab()
-    fireEvent.click(screen.getByRole('button', { name: 'きのみ' }))
-    fireEvent.click(screen.getByRole('button', { name: '攻撃側' }))
-    // 攻撃側でも同じ編集UIが表示される（旧「次フェーズ」注記は撤去）
-    expect(screen.getByLabelText('きのみ回復量')).toBeInTheDocument()
-
-    fireEvent.change(screen.getByLabelText('きのみ回復量'), { target: { value: '33' } })
-    expect(useProgressionStore.getState().attackerBerry).toMatchObject({ amount: 33, thresholdPct: 50 })
-    expect(useProgressionStore.getState().defenderBerry.amount).toBe(0)
-  })
-
-  it('回復タブ: きのみプリセットは選択中の側の最大HPから量を決める', () => {
-    renderRecoverTab()
-    fireEvent.click(screen.getByRole('button', { name: 'きのみ' }))
-    // 防御側 HP183 の 1/4 = 45
-    fireEvent.click(screen.getByRole('button', { name: /オボン/ }))
-    expect(useProgressionStore.getState().defenderBerry).toMatchObject({ amount: 45, thresholdPct: 50 })
-
-    // 攻撃側 HP175 の 1/3 = 58（混乱実）
-    fireEvent.click(screen.getByRole('button', { name: '攻撃側' }))
-    fireEvent.click(screen.getByRole('button', { name: /混乱実/ }))
-    expect(useProgressionStore.getState().attackerBerry).toMatchObject({ amount: 58, thresholdPct: 25 })
-  })
-
-  it('回復タブ: はんすう・しゅうかくも側ごとに独立して切り替わる', () => {
-    renderRecoverTab()
-    fireEvent.click(screen.getByRole('button', { name: 'きのみ' }))
-    fireEvent.click(screen.getByRole('button', { name: '攻撃側' }))
-    fireEvent.change(screen.getByLabelText('きのみ回復量'), { target: { value: '30' } })
-    fireEvent.click(screen.getByRole('checkbox', { name: /はんすう/ }))
-    fireEvent.click(screen.getByRole('button', { name: '晴/物拾' }))
-
-    expect(useProgressionStore.getState().attackerBerry)
-      .toMatchObject({ cudChew: true, harvestChance: 1 })
-    expect(useProgressionStore.getState().defenderBerry)
-      .toMatchObject({ cudChew: false, harvestChance: 0 })
-  })
-
-  it('回復タブ: 単発の「＋末尾に追加」で解決済みの回復イベントを末尾へ追加する', () => {
-    renderRecoverTab()
-    fireEvent.click(screen.getByRole('button', { name: '単発' }))
-    const oneShot = within(screen.getByTestId('passive-oneshot-recover50'))
-    fireEvent.click(oneShot.getByRole('button', { name: '＋末尾に追加' }))
-
-    const events = useProgressionStore.getState().events
-    expect(events).toHaveLength(1)
-    // HP183 の 1/2 切り捨て = 91
-    expect(events[0]).toMatchObject({ kind: 'defenderRecover', amount: 91, label: '回復技1/2' })
-    // 常時効果としては積まれない
-    expect(effects()).toHaveLength(0)
+    expect(row('passive-row-leftovers').getByText('切り捨て・最低1')).toBeInTheDocument()
   })
 
   it('固定サブタブのフォームからカスタム効果を追加できる', () => {
     renderDamageTab()
-    fireEvent.click(screen.getByRole('button', { name: '固定' }))
+    fireEvent.click(screen.getByRole('button', { name: '固定値' }))
     fireEvent.change(screen.getByLabelText('固定効果の名前'), { target: { value: 'テスト固定' } })
     fireEvent.change(screen.getByLabelText('固定効果の量'), { target: { value: '7' } })
     fireEvent.click(screen.getByRole('button', { name: '＋追加' }))
@@ -309,7 +260,7 @@ describe('DamageProgressionPanel のゴースト行', () => {
     expect(screen.queryAllByLabelText('自動適用')).toHaveLength(0)
   })
 
-  it('ゴースト行の「固定化」でゴーストが消え、source=pinned の手動イベントに変わる', () => {
+  it('ゴースト行の「イベント化」でゴーストが消え、source=pinned の手動イベントに変わる', () => {
     const store = useProgressionStore.getState()
     store.addAttack(attackPayload(2))
     store.addPassiveEffect({
@@ -322,7 +273,7 @@ describe('DamageProgressionPanel のゴースト行', () => {
     render(<DamageProgressionPanel defenderMaxHp={DEFENDER_MAX_HP} />)
     expect(screen.getAllByLabelText('自動適用').length).toBeGreaterThan(0)
 
-    const pinButtons = screen.getAllByRole('button', { name: '固定化' })
+    const pinButtons = screen.getAllByRole('button', { name: 'イベント化' })
     expect(pinButtons.length).toBeGreaterThan(0)
     act(() => { fireEvent.click(pinButtons[0]) })
 
@@ -337,10 +288,10 @@ describe('DamageProgressionPanel のゴースト行', () => {
       .toEqual(['T1末 すなあらし', 'T2末 すなあらし'])
     expect(events.filter(e => e.kind === 'defenderConst').every(e => e.source === 'pinned')).toBe(true)
     // 「固定」バッジが行に出る
-    expect(screen.getAllByTitle(/常時効果を固定化して生成された行/).length).toBe(2)
+    expect(screen.getAllByTitle(/常時効果をイベント化して生成された行/).length).toBe(2)
   })
 
-  it('ゴースト行の「即時」でその回分だけ末尾へ手動イベントを追加し、常時効果はそのまま残る', () => {
+  it('ゴースト行に「即時」ボタンは無い（末尾挿入のメンタルモデルずれを避けて廃止）', () => {
     const store = useProgressionStore.getState()
     store.addAttack(attackPayload(1))
     store.addPassiveEffect({
@@ -351,29 +302,17 @@ describe('DamageProgressionPanel のゴースト行', () => {
     })
 
     render(<DamageProgressionPanel defenderMaxHp={DEFENDER_MAX_HP} />)
-    const insertNowBtn = screen.getByRole('button', { name: 'この行の効果を即時挿入' })
-    act(() => { fireEvent.click(insertNowBtn) })
-
-    // 常時効果は取り除かれず、ゴースト行も残る
-    expect(useProgressionStore.getState().passiveEffects).toHaveLength(1)
-    expect(screen.getAllByLabelText('自動適用').length).toBeGreaterThan(0)
-
-    // 末尾に1回分だけ手動イベントが追加される（HP183 の 1/16 切り捨て = 11）
-    const events = useProgressionStore.getState().events
-    expect(events).toHaveLength(2)
-    expect(events[0].kind).toBe('attack')
-    expect(events[1]).toMatchObject({
-      kind: 'defenderConst', amount: 11, source: 'manual',
-      label: expect.stringMatching(/（即時）$/),
-    })
+    const ghosts = screen.getAllByLabelText('自動適用')
+    expect(ghosts.length).toBeGreaterThan(0)
+    for (const ghost of ghosts) expect(within(ghost).queryByRole('button', { name: /即時/ })).toBeNull()
   })
 
-  it('ヘッダーの「すべて固定化」は常時効果があるときだけ出て、全件を固定化する', () => {
+  it('ヘッダーの「すべてイベント化」は常時効果があるときだけ出て、全件を固定化する', () => {
     const store = useProgressionStore.getState()
     store.addAttack(attackPayload(1))
 
     const { rerender } = render(<DamageProgressionPanel defenderMaxHp={DEFENDER_MAX_HP} />)
-    expect(screen.queryByRole('button', { name: /すべて固定化/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /すべてイベント化/ })).toBeNull()
 
     act(() => {
       store.addPassiveEffect({
@@ -391,11 +330,11 @@ describe('DamageProgressionPanel のゴースト行', () => {
     })
     rerender(<DamageProgressionPanel defenderMaxHp={DEFENDER_MAX_HP} />)
 
-    act(() => { fireEvent.click(screen.getByRole('button', { name: /すべて固定化/ })) })
+    act(() => { fireEvent.click(screen.getByRole('button', { name: /すべてイベント化/ })) })
 
     expect(useProgressionStore.getState().passiveEffects).toHaveLength(0)
     expect(useProgressionStore.getState().events.map(e => e.kind))
       .toEqual(['attack', 'defenderConst', 'defenderRecover'])
-    expect(screen.queryByRole('button', { name: /すべて固定化/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /すべてイベント化/ })).toBeNull()
   })
 })

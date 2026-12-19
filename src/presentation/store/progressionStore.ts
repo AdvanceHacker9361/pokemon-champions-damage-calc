@@ -282,7 +282,7 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
   }),
 
   addEventAfter: (targetId, ev) => set(s => {
-    const newEv = { ...ev, id: genId() } as ProgressionEvent
+    const newEv: ProgressionEvent = { ...ev, id: genId() }
     if (targetId === null) {
       return { events: [...s.events, newEv] }
     }
@@ -297,9 +297,10 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
     events: s.events.map(e => {
       if (e.id !== id) return e
       // kind は変更不可、id は不変
-      const { kind: _k, id: _i, ...rest } = patch as Record<string, unknown>
-      void _k; void _i
-      return { ...e, ...rest } as ProgressionEvent
+      const changes: Record<string, unknown> = { ...patch }
+      delete changes.kind
+      delete changes.id
+      return { ...e, ...changes }
     }),
   })),
 
@@ -332,7 +333,7 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
       const res = pinPassiveEffectsPure(s.events, s.passiveEffects, effectIds, ctx, genId)
       if (res.removedEffectIds.length === 0) return s
       const removed = new Set(res.removedEffectIds)
-      const events = res.events as ProgressionEvent[]
+      const events = res.events
       for (const e of events) if (!before.has(e.id)) inserted.push(e.id)
       return {
         events,

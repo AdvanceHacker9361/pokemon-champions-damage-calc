@@ -1,33 +1,25 @@
 import type { KoResult } from '@/domain/models/DamageResult'
+import { resolveKoVisual } from '@/presentation/utils/koColor'
 
 interface DamageBarProps {
   percentMin: number
   percentMax: number
   koResult: KoResult
+  /** 幅などの上書き用（ミニバー等） */
+  className?: string
 }
 
-function getBarColor(koResult: KoResult): string {
-  if (koResult.type === 'guaranteed') {
-    if (koResult.hits === 1) return 'var(--danger-1)'
-    if (koResult.hits === 2) return 'var(--danger-2)'
-    if (koResult.hits === 3) return 'var(--danger-3)'
-    return 'var(--danger-4)'
-  }
-  if (koResult.type === 'chance') {
-    if (koResult.hits === 1) return 'var(--danger-2)'
-    if (koResult.hits === 2) return 'var(--danger-3)'
-    return 'var(--danger-4)'
-  }
-  return 'var(--neutral)'
-}
-
-export function DamageBar({ percentMin, percentMax, koResult }: DamageBarProps) {
+export function DamageBar({ percentMin, percentMax, koResult, className = '' }: DamageBarProps) {
   const clampedMax = Math.min(100, Math.max(0, percentMax))
   const clampedMin = Math.min(clampedMax, Math.max(0, percentMin))
-  const color = getBarColor(koResult)
+  const color = resolveKoVisual(koResult).barColorVar
 
   return (
-    <div className="relative h-2 bg-surface-3 rounded-sm overflow-hidden">
+    <div
+      role="img"
+      aria-label={`ダメージ ${clampedMin.toFixed(1)}%〜${clampedMax.toFixed(1)}%`}
+      className={`relative h-2 overflow-hidden rounded-sm bg-surface-3 ${className}`}
+    >
       {/* 乱数ゾーン (percentMin〜percentMax): 50%透明度 */}
       <div
         className="absolute inset-y-0 left-0"

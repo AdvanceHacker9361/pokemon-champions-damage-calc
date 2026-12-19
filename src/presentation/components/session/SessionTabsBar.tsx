@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { useSessionStore } from '@/presentation/store/sessionStore'
 import type { Tab } from '@/presentation/store/sessionStore'
 
@@ -17,6 +17,36 @@ export function SessionTabsBar() {
   const [contextMenu, setContextMenu] = useState<{ id: string; x: number; y: number } | null>(null)
 
   const dragId = useRef<string | null>(null)
+  const stripRef = useRef<HTMLDivElement | null>(null)
+  const [canScrollLeft, setCanScrollLeft] = useState(false)
+  const [canScrollRight, setCanScrollRight] = useState(false)
+
+  // 横スクロール可能な方向だけフェードを出す
+  const updateScrollHints = useCallback(() => {
+    const el = stripRef.current
+    if (!el) return
+    setCanScrollLeft(el.scrollLeft > 1)
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
+  }, [])
+
+  useEffect(() => {
+    updateScrollHints()
+    const el = stripRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(updateScrollHints)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [updateScrollHints, tabs.length, activeTabId])
+
+  // メニューは Escape で閉じる
+  useEffect(() => {
+    if (!contextMenu) return
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setContextMenu(null)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [contextMenu])
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({})
 
   function beginEdit(id: string, name: string) {
@@ -177,10 +207,13 @@ export function SessionTabsBar() {
 
   return (
     <>
+      <div className="relative mb-3">
       <div
+        ref={stripRef}
+        onScroll={updateScrollHints}
         role="tablist"
         aria-label="計算タブ"
-        className="flex items-stretch gap-1 overflow-x-auto mb-3 pb-1 border-b border-edge"
+        className="flex items-stretch gap-1.5 overflow-x-auto pb-1 border-b border-edge"
       >
         {tabs.map((tab, index) => {
           const isActive = tab.id === activeTabId
@@ -232,26 +265,31 @@ export function SessionTabsBar() {
                   {tab.name}
                 </button>
               )}
-              {tabs.length > 1 && (
+              <div className="flex items-center gap-1 pr-1">
                 <button
                   type="button"
-                  onClick={e => { e.stopPropagation(); handleCloseTab(tab.id) }}
-                  className="leading-none rounded px-1 text-fg-subtle hover:text-fg-muted hover:bg-surface-2"
-                  title="タブを閉じる"
-                  aria-label={`${tab.name}を閉じる`}
+                  onClick={e => openTabMenu(e, tab.id)}
+                  aria-haspopup="menu"
+                  aria-expanded={contextMenu?.id === tab.id}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded leading-none text-fg-subtle hover:bg-surface-2 hover:text-fg-muted"
+                  title="タブ操作"
+                  aria-label={`${tab.name}の操作メニュー`}
                 >
-                  ×
+                  …
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={e => openTabMenu(e, tab.id)}
-                className="leading-none rounded px-1 text-fg-subtle hover:text-fg-muted hover:bg-surface-2"
-                title="タブ操作"
-                aria-label={`${tab.name}の操作メニュー`}
-              >
-                …
-              </button>
+                {tabs.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={e => { e.stopPropagation(); handleCloseTab(tab.id) }}
+                    // モバイルは誤クローズ防止のためアクティブタブのみ表示（他は「…」メニューから閉じる）
+                    className={`${isActive ? 'inline-flex' : 'hidden sm:inline-flex'} h-7 w-7 items-center justify-center rounded border-l border-edge leading-none text-fg-subtle hover:bg-surface-2 hover:text-fg-muted`}
+                    title="タブを閉じる"
+                    aria-label={`${tab.name}を閉じる`}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
             </div>
           )
         })}
@@ -265,6 +303,13 @@ export function SessionTabsBar() {
           ＋
         </button>
       </div>
+      {canScrollLeft && (
+        <div aria-hidden="true" data-testid="tabs-fade-left" className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-app to-transparent" />
+      )}
+      {canScrollRight && (
+        <div aria-hidden="true" data-testid="tabs-fade-right" className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-app to-transparent" />
+      )}
+      </div>
 
       {/* 右クリックコンテキストメニュー */}
       {contextMenu && (
@@ -276,6 +321,7 @@ export function SessionTabsBar() {
           />
           <div
             role="menu"
+            aria-label="タブ操作"
             className="fixed z-50 bg-surface-1 border border-edge rounded-lg shadow-sm py-1 min-w-[140px]"
             style={{ left: contextMenu.x, top: contextMenu.y }}
           >

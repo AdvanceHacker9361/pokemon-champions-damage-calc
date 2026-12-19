@@ -253,15 +253,15 @@ describe('持ち物・状態異常からの常時効果の自動適用', () => {
 })
 
 describe('導出効果の UI 表示', () => {
-  it('ゴースト行に「（持ち物）」付きで表示し、導出分だけの行には固定化ボタンを出さない', () => {
+  it('ゴースト行に「（持ち物）」付きで表示し、導出分だけの行にはイベント化ボタンを出さない', () => {
     setupPokemon()
     useProgressionStore.getState().addAttack(attackPayload(1))
     useAttackerStore.getState().setItem('いのちのたま')
     render(<DamageProgressionPanel defenderMaxHp={DEFENDER_MAX_HP} />)
     const ghost = screen.getByLabelText('自動適用')
     expect(ghost.textContent).toContain('いのちのたま（持ち物） 攻−10')
-    expect(within(ghost).queryByRole('button', { name: '固定化' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /すべて固定化/ })).toBeNull()
+    expect(within(ghost).queryByRole('button', { name: 'イベント化' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /すべてイベント化/ })).toBeNull()
   })
 
   it('カタログ行は「自動（持ち物）」バッジを出し、回数ステッパーを出さない', () => {
@@ -278,5 +278,76 @@ describe('導出効果の UI 表示', () => {
     fireEvent.click(screen.getByRole('button', { name: '攻撃側' }))
     expect(screen.getByTestId('passive-row-lifeOrb-auto').textContent).toBe('自動（持ち物）')
     expect(useProgressionStore.getState().passiveEffects).toHaveLength(0)
+  })
+})
+
+describe('被ダメ技による防御側のHP変動', () => {
+  function incoming(moveName: string | null) {
+    useProgressionStore.getState().addEventAfter(null, { kind: 'incoming', moveName, crit: false })
+  }
+
+  it('すてみタックルの反動で防御側のきのみが発動し、累積とステップ表示が一致する', () => {
+    setupPokemon()
+    const store = useProgressionStore.getState()
+    store.setDefenderStartHp(101)
+    store.setBerry('defender', { amount: 50, thresholdPct: 50 })
+    incoming('すてみタックル')
+    const seq = runSeq()
+    const step = seq.result!.steps[0]
+    expect(step.label).toContain('防御側反動33%')
+    expect(step.berry?.defender.triggerProb).toBe(1)
+    expect(seq.berryRowsByEventId[seq.resolved[0].event.id][0]).toMatchObject({
+      side: 'defender', healExpected: 50, stepKind: 'incoming',
+    })
+    const hp = [...step.defenderHpDist.keys()]
+    expect(Math.min(...hp)).toBeGreaterThan(101)
+    expect(runAccum().totalMin).toBe(DEFENDER_MAX_HP - Math.max(...hp))
+    render(<DamageProgressionPanel defenderMaxHp={DEFENDER_MAX_HP} />)
+    expect(screen.getByText(/防御側反動33%/)).toBeInTheDocument()
+  })
+
+  it.each(['いしあたま', 'マジックガード'])('%s で技反動を防ぎ、持ち物のダメージはマジックガードのみが防ぐ', ability => {
+    setupPokemon()
+    useDefenderStore.getState().setAbility(ability)
+    useDefenderStore.getState().setItem('いのちのたま')
+    useAttackerStore.getState().setItem('ゴツゴツメット')
+    incoming('すてみタックル')
+    const seq = runSeq()
+    expect(seq.result!.steps[0].label).not.toContain('反動')
+    expect(seq.result!.steps[0].defenderHpDist.get(200)).toBe(1)
+    expect(runAccum().totalMax).toBe(ability === 'マジックガード' ? 0 : 20 + 33)
+  })
+
+  it('非接触のギガドレインはおおきなねっこで回復し、ゴツゴツメットは発動しない', () => {
+    setupPokemon()
+    useProgressionStore.getState().setDefenderStartHp(50)
+    useAttackerStore.getState().setItem('ゴツゴツメット')
+    incoming('ギガドレイン')
+    const normal = runAccum()
+    useDefenderStore.getState().setItem('おおきなねっこ')
+    const seq = runSeq()
+    expect(seq.result!.steps).toHaveLength(1)
+    expect(seq.result!.steps[0].label).toContain('防御側吸収50%・おおきなねっこ')
+    expect(normal.totalMax).toBeLessThan(150)
+    expect(runAccum().totalMax).toBeLessThan(normal.totalMax)
+  })
+
+  it('技未選択では攻撃後の効果を使わず、手動と自動のゴツゴツメットは重複しない', () => {
+    setupPokemon()
+    useAttackerStore.getState().setItem('ゴツゴツメット')
+    useDefenderStore.getState().setItem('いのちのたま')
+    useProgressionStore.getState().addPassiveEffect(manualPreset('rockyHelmet', 'defender'))
+    incoming(null)
+    expect(runSeq().result).toBeNull()
+    incoming('とっしん')
+    expect(autoLabels(runSeq()).filter(s => s.includes('ゴツゴツメット'))).toHaveLength(1)
+  })
+
+  it('攻撃側を倒した反動も残HPを上限に累積へ反映する', () => {
+    setupPokemon()
+    useProgressionStore.getState().setAttackerStartHp(12)
+    incoming('すてみタックル')
+    expect(runSeq().result!.attackerFaintProb).toBe(1)
+    expect(runAccum().distribution).toEqual(new Map([[4, 1]]))
   })
 })

@@ -86,7 +86,6 @@ export function buildAttackPayload(params: BuildAttackPayloadParams): AttackPayl
   const disguiseFlatDmg = isDisguiseIntact ? Math.floor(defenderMaxHp / 8) : 0
 
   const isFixedMultiHit = multiHit?.type === 'fixed' && multiHit.count > 1 && !isDisguiseIntact
-  const fixedHitCount = isFixedMultiHit ? (multiHit as { type: 'fixed'; count: number }).count : 1
   const isVariableMultiHit = multiHit?.type === 'variable'
 
   const isFixedAnyMultiHit = multiHit?.type === 'fixed' && multiHit.count > 1
@@ -223,7 +222,7 @@ export function buildAttackPayload(params: BuildAttackPayloadParams): AttackPayl
 
   const variableLabelTag = isVariableMultiHit
     ? (variableMinHits === variableMaxHits ? `(${variableMaxHits}発)` : `(${variableMinHits}〜${variableMaxHits}発加重)`)
-    : isFixedMultiHit ? `(${fixedHitCount}発)` : ''
+    : perHit && !isParentalBond ? `(${perHit.norm.length}発)` : ''
 
   return {
     label: `${attackerName} の ${moveName}${critLabel}${variableLabelTag}${isParentalBond ? '(おやこあい)' : ''}${isDisguiseIntact ? '+ばけのかわ' : ''}`,

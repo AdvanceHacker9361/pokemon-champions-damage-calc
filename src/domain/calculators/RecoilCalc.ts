@@ -5,7 +5,7 @@
  * 実際に与えたダメージは防御側の残HPでクランプされる。
  * BattleSequenceCalc の攻守シミュレーションと同一の式を共有する。
  */
-import type { MoveRecord } from '@/data/schemas/types'
+import type { MoveData } from '@/domain/models/Move'
 
 /** 反動を無効化する特性 */
 export const RECOIL_PREVENT_ABILITIES = new Set(['いしあたま', 'マジックガード'])
@@ -15,7 +15,7 @@ export const RECOIL_PREVENT_ABILITIES = new Set(['いしあたま', 'マジッ�
  * 反動なし技・いしあたま/マジックガード持ちは undefined（反動なし）
  */
 export function recoilRateForMove(
-  move: Pick<MoveRecord, 'recoil'> | undefined,
+  move: Pick<MoveData, 'recoil'> | undefined,
   attackerAbility: string | null,
 ): number | undefined {
   if (!move || !move.recoil || move.recoil <= 0) return undefined

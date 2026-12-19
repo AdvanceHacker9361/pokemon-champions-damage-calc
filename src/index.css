@@ -25,11 +25,15 @@
     --accent-bg:     rgba(31, 111, 179, 0.10);
     --accent-border: rgba(31, 111, 179, 0.30);
 
-    --danger-1: #7a1f1f;
-    --danger-2: #9a3326;
-    --danger-3: #b3502f;
-    --danger-4: #9a7038;
-    --neutral:  #888d96;
+    /* KO セマンティクス（WCAG AA: surface-2 上で文字 4.5:1 以上）
+       1=確定1発 / 2=乱数1発 / 3=2発圏 / 4=3発圏 / neutral=4発以上 */
+    --danger-1: #b91c1c;
+    --danger-2: #c2410c;
+    --danger-3: #a14a08;
+    --danger-4: #855d0e;
+    --neutral:  #5f6672;
+    --danger-1-bg: rgba(185, 28, 28, 0.10);
+    --danger-2-bg: rgba(194, 65, 12, 0.10);
 
     --success: #2f7a55;
     --warning: #9a7330;
@@ -57,11 +61,13 @@
     --accent-bg:     rgba(74, 158, 218, 0.12);
     --accent-border: rgba(74, 158, 218, 0.35);
 
-    --danger-1: #8a2424;
-    --danger-2: #a8392b;
-    --danger-3: #b85a3a;
-    --danger-4: #a87a4a;
-    --neutral:  #5d626c;
+    --danger-1: #ff6b6b;
+    --danger-2: #fb8c5a;
+    --danger-3: #f5a638;
+    --danger-4: #e5c453;
+    --neutral:  #787f8c;
+    --danger-1-bg: rgba(255, 107, 107, 0.16);
+    --danger-2-bg: rgba(251, 140, 90, 0.15);
 
     --success: #4a8a6a;
     --warning: #b88a3a;
@@ -137,54 +143,67 @@
     @apply btn bg-transparent hover:bg-surface-3 text-fg-muted;
   }
 
+  /*
+   * ページ骨格（V5.0.0）
+   * DOM 順 = モバイルの表示順:
+   *   [モバイル用 Sticky サマリー] → 場 → [デスクトップ用サマリー] → 攻撃側 → 防御側 → 中央（技別結果 → ダメージ進行）
+   * モバイルは 1 カラムで DOM 順のまま流す（order による並べ替えはしない）。
+   * デスクトップは列だけを指定して 攻撃側 | 中央 | 防御側 に置く（行は dense で自動配置。
+   * サマリーが描画されないときに空行・余分な gap を作らないため、名前付きエリアは使わない）。
+   */
   .calculator-flow {
     display: grid;
-    grid-template-areas:
-      "swap"
-      "attacker"
-      "defender"
-      "field"
-      "progression"
-      "results"
-      "summary"
-      "sequence";
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
     align-items: start;
   }
 
+  /* モバイルでは中央カラムの中身（技別結果 → ダメージ進行）をそのまま縦に流す */
   .calculator-center-flow {
     display: contents;
   }
 
-  .flow-swap-mobile { grid-area: swap; }
-  .flow-attacker { grid-area: attacker; }
-  .flow-defender { grid-area: defender; }
-  .flow-field { grid-area: field; }
-  .flow-progression { grid-area: progression; }
-  .flow-results { grid-area: results; }
-  .flow-summary { grid-area: summary; }
-  .flow-sequence { grid-area: sequence; }
+  /* モバイル用クイック結果バー: スクロール中も結果を見失わない */
+  .flow-summary-mobile {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
 
   @media (min-width: 1024px) {
     .calculator-flow {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      grid-template-areas:
-        "summary summary summary"
-        "sequence sequence sequence"
-        "field field field"
-        "attacker center defender";
+      grid-template-columns:
+        minmax(17.5rem, 0.9fr) minmax(23rem, 1.2fr) minmax(17.5rem, 0.9fr);
+      grid-auto-flow: row dense;
       gap: 1rem;
     }
 
+    .flow-field,
+    .flow-summary { grid-column: 1 / -1; }
+    .flow-attacker { grid-column: 1; }
+    .flow-defender { grid-column: 3; }
+
     .calculator-center-flow {
-      grid-area: center;
+      grid-column: 2;
       display: flex;
       min-width: 0;
       flex-direction: column;
       gap: 1rem;
     }
+  }
 
-    .flow-results { order: 1; }
-    .flow-progression { order: 2; }
+  /* 最小タップ領域（モバイル 36×32px / デスクトップ 28×28px）を満たすアイコンボタン */
+  .icon-btn {
+    @apply inline-flex h-8 min-w-[2.25rem] flex-shrink-0 items-center justify-center rounded
+           bg-surface-3 px-1.5 text-xs text-fg-muted transition-colors
+           hover:bg-surface-2 hover:text-fg
+           disabled:cursor-not-allowed disabled:opacity-30
+           sm:h-7 sm:min-w-[1.75rem];
+  }
+
+  /* 件数・状態を示す小さなピル */
+  .count-pill {
+    @apply inline-flex items-center rounded-full border border-accent-border bg-accent-bg
+           px-1.5 text-[11px] font-semibold leading-[1.125rem] text-accent tabular-nums;
   }
 }

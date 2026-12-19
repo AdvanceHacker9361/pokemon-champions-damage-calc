@@ -6,6 +6,28 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [5.0.0] - 2026-12-19
+
+### Added
+- **Phase 1: 残課題の解消（ドメイン・インフラ）**
+  - **被ダメ側（防御側→攻撃側）のドレイン・反動対応**: ダメージ進行（`incoming` イベント）で防御側が吸収技・反動技（いのちのたま・ごつごつメット含む）を使った際の防御側 HP 変動・反動相打ち・きのみ発動を 2D 同時分布 DP に反映
+  - **固定連続技のターン境界進行**: 固定連続技（ダブルウイング・トリプルアクセル等）を `multiHit` として 1 ターン内にまとめ、ターン末の定数ダメージ・回復・はんすう/しゅうかく・きょけんとつげき終了を正確なターン境界で処理（旧セッション形式からの自動移行に対応）
+  - **タイプ強化アイテムの JSON 移行**: `src/data/json/items.json` に `typeBoost`・`aliases` を定義し、生成スクリプト（`scripts/generate-item-boosts.mjs`）で `src/domain/constants/itemTypeBoost.ts` を生成・整合性テストで検証する構成へ移行
+  - **GitHub Actions Node 24 対応**: `ci.yml`・`deploy.yml` のアクションを更新し Node 20 非推奨警告を解消
+- **Phase 2: UX/UI 大規模リデザイン（ダメージ進行周り中心・WCAG AA 対応）**
+  - **情報階層の再設計**: `DamageSummaryHeader`・`DamageResultArea`・`DamageResultRow`・`SequenceResultPanel` を整理し、確定数バッジ・ダメージ範囲・進行サマリーの視認性を向上。WCAG AA コントラスト基準に準拠したカラー・ダークモード設計を適用（設計書: `docs/v5.0.0-ux-ui-design.md`）
+  - **ダメージ進行パネルの操作性改善**: `QuickAddBar`（よく使う操作のワンタップ追加＋「＋その他」14アクション）、`RowActionMenu`（行ごとの挿入・複製・削除・固定化の統合メニュー）、`HelpPopover` を導入し、ゴースト行を `AutoEffectGhostRow` に統合
+  - **モバイル対応とレイアウト刷新**: `useMediaQuery` によるモバイル/デスクトップ最適化、コンパクトな攻守交代・進行ジャンプ導線、`TabMemo` の折りたたみ整理
+
+### Changed
+- **Phase 3: 全5層の大規模リファクタリング（`docs/v5.0.0-refactoring-plan.md`）**
+  - **Domain 層**: `DamageCalculator`（969行→65行＋`calculators/damage/` 8モジュール）、`BattleSequenceCalc`（884行→68行＋`calculators/sequence/` 8モジュール）、`PassiveEffect`（627行→142行＋`models/passive/` 2モジュール）、`PassiveEffectExpansion`（451行→225行＋`calculators/passive/` 3モジュール）へ責務分割。Domain から他4層への静的 import を ESLint ルールで禁止
+  - **Application 層**: `CalculateMoveResultsUseCase`（294行→122行）からヒット別入力生成を `moveHitInputs.ts` へ分離し、通常・急所の二重ロジックを統合
+  - **Data 層**: 4リポジトリの名前検索ロジックを `repositories/nameSearch.ts` に統合し、`items.json` を正本とする型付きアイテム補正表へ統一
+  - **Infrastructure 層**: `__APP_VERSION__` の参照を `src/infrastructure/version.ts` 内に閉じ込め、テスト時の版注入と共有 URL バージョン検証を整備
+  - **Presentation 層**: `useBattleSequence`（666行→134行＋`battleSequence/`）、`PokemonPanel`（634行→138行＋`panel/`）、`MegaToggle`（`MegaToggleView.tsx`＋`megaFormLabel.ts`＋再公開バレルに分離し `react-refresh` 警告を解消）、`DamageResultRow`（602行→383行＋`damageRow/`）、`EventRow`（487行→98行＋`eventRow/`）、`pokemonStore`（524行→158行＋`pokemon/`）、`sessionSnapshot`（460行→14行＋`session/`）を分割
+  - 既存 1,584 テスト（`@smogon/calc` 542件・`pkdx` 10件含む）を変更せず維持しつつ新規テストを追加し、全 **76 ファイル・1,638 テスト** 合格・ESLint 警告 0 件・ビルド警告 0 件を達成
+
 ## [4.1.0] - 2026-12-13
 
 ### Added

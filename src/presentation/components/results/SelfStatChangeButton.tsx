@@ -31,12 +31,12 @@ export function SelfStatChangeButton({
       type="button"
       onClick={() => setAttackerRank(stat, clamped)}
       disabled={!willApply}
-      className={`min-w-0 text-xs px-2 py-1 rounded border transition-colors ${
+      className={`h-8 sm:h-7 min-w-0 text-xs px-2 rounded border bg-surface-3 transition-colors ${
         willApply
           ? isBoost
             ? 'border-accent-border text-accent hover:bg-accent-bg'
-            : 'border-danger-2 text-danger-2 hover:bg-surface-3'
-          : 'border-edge text-fg-faint cursor-not-allowed'
+            : 'border-danger-2/50 text-danger-2 hover:bg-surface-2'
+          : 'border-transparent text-fg-subtle opacity-50 cursor-not-allowed'
       }`}
       title={`攻撃側の${letter}ランクを${abs}段階${isBoost ? '上げる' : '下げる'}${contraryNote}（現在: ${currentRank} → ${clamped}）`}
     >

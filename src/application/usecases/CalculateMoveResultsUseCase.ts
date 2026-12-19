@@ -1,16 +1,9 @@
-import { executeDamageCalculation, prepareMoveForCalculation } from '@/application/usecases/CalculateDamageUseCase'
-import type { PokemonBattleState, CalculateDamageInput } from '@/application/usecases/CalculateDamageUseCase'
+import { executeDamageCalculation, prepareMoveForCalculation, type PokemonBattleState } from './CalculateDamageUseCase'
+import type { DamageResult } from '@/domain/models/DamageResult'
+import { createTotalResult, prepareHitInputs } from './moveHitInputs'
 import { MoveRepository } from '@/data/repositories/MoveRepository'
 import { calculateHP } from '@/domain/calculators/StatCalculator'
 import { resolveReversalPower } from '@/domain/calculators/SpecialMoveCalc'
-import { calcKoProbability } from '@/domain/calculators/KoProbabilityCalc'
-import { calcRollPercent, type DamageResult } from '@/domain/models/DamageResult'
-import {
-  wouldHalfBerryActivate,
-  isProteanLike,
-  resolveMoveTypeEffectiveness,
-} from '@/domain/calculators/DamageCalculator'
-import { resolveAttackerGrounded, resolveWeatherAwareMoveType } from '@/domain/calculators/MoveResolution'
 import { isShellSideArmPhysical } from '@/domain/calculators/ShellSideArm'
 import type { BattleField } from '@/domain/models/BattleField'
 
@@ -45,35 +38,6 @@ export interface CalculateMoveResultsInput {
   field: BattleField
 }
 
-const HP_FULL_ABILITIES = new Set(['マルチスケイル', 'ファントムガード'])
-
-function clampRank(rank: number): number {
-  return Math.max(-6, Math.min(6, rank))
-}
-
-function sumRolls(hitResults: DamageResult[]): DamageResult['rolls'] {
-  return hitResults[0].rolls.map((_, i) =>
-    hitResults.reduce((sum, result) => sum + result.rolls[i], 0)
-  ) as DamageResult['rolls']
-}
-
-function createTotalResult(hitResults: DamageResult[]): DamageResult {
-  const defenderMaxHp = hitResults[0].defenderMaxHp
-  const rolls = sumRolls(hitResults)
-
-  return {
-    rolls,
-    min: rolls[0],
-    max: rolls[15],
-    defenderMaxHp,
-    percentMin: calcRollPercent(rolls[0], defenderMaxHp),
-    percentMax: calcRollPercent(rolls[15], defenderMaxHp),
-    koResult: calcKoProbability(Array.from(rolls), defenderMaxHp),
-    // 段階威力型（トリプルアクセル等）は発ごとに威力が異なるため 1 発目の基本威力を代表値とする
-    basePower: hitResults[0].basePower,
-  }
-}
-
 export function calculateMoveResults({
   attacker,
   defender,
@@ -102,189 +66,53 @@ export function calculateMoveResults({
       const shellSideArmPhysical = isShellSideArmPhysical(move) ? true : undefined
 
       try {
-        const calcInput: CalculateDamageInput = {
-          attacker: {
-            baseStats: attacker.baseStats,
-            types: attacker.types,
-            sp: attacker.sp,
-            statNatures: attacker.statNatures,
-            abilityName: attacker.abilityName,
-            itemName: attacker.itemName,
-            speciesName: attacker.speciesName,
-            ranks: attacker.ranks,
-            status: attacker.status,
-            abilityActivated: attacker.abilityActivated,
-            supremeOverlordBoost: attacker.supremeOverlordBoost,
-            proteanType: attacker.proteanType,
-            proteanStab: attacker.proteanStab,
-            weight: attacker.weight,
-            chargeActive: attacker.chargeActive,
-            flashFireBoosted: attacker.flashFireBoosted,
-            metronomeMultiplier: attacker.metronomeMultiplier,
-          },
-          defender: {
-            baseStats: defender.baseStats,
-            types: defender.types,
-            sp: defender.sp,
-            statNatures: defender.statNatures,
-            abilityName: defender.abilityName,
-            itemName: defender.itemName,
-            ranks: defender.ranks,
-            status: defender.status,
-            abilityActivated: defender.abilityActivated,
-            proteanType: defender.proteanType,
-            weight: defender.weight,
-            grounded: defender.grounded,
-            glaiveRushVulnerable: defender.glaiveRushVulnerable,
-          },
-          move,
-          field,
-        }
-
-        const alwaysCrit = move.alwaysCrit === true
-        const defenderHadMultiscale =
-          HP_FULL_ABILITIES.has(defender.abilityName) && defender.abilityActivated === true
-
-        const defenderEffTypes =
-          (isProteanLike(defender.abilityName) &&
-           defender.abilityActivated &&
-           defender.proteanType)
-            ? [defender.proteanType]
-            : defender.types
-        const effectiveMoveType = resolveWeatherAwareMoveType({
-          moveType: move.type,
-          moveSpecial: move.special,
-          weather: field.weather,
-          terrain: field.terrain,
-          attackerGrounded: resolveAttackerGrounded({
-            types: attacker.types,
-            ability: attacker.abilityName,
-            item: attacker.itemName,
-            isGravity: field.isGravity,
-          }),
-          attackerAbility: attacker.abilityName,
+        const { inputAt, hasPerHitDefShift, needsRawResult } = prepareHitInputs({
+          attacker, defender, move, field,
         })
-        const typeEffForBerry = resolveMoveTypeEffectiveness(effectiveMoveType, move.special, defenderEffTypes)
-        const halfBerryActive = wouldHalfBerryActivate(defender.itemName, effectiveMoveType, typeEffForBerry)
-
-        const defenderWeakArmor =
-          defender.abilityName === 'くだけるよろい' &&
-          move.category === '物理'
-
-        // 相手の ぼうぎょ で受ける技か（物理、またはサイコショック系の特殊技）。
-        // ぼうぎょランクの変化がダメージに効くのはこの場合だけ
-        const targetsDefense = move.category === '物理' || move.special === 'psyshock'
-
-        const defenderStamina =
-          defender.abilityName === 'じきゅうりょく' &&
-          targetsDefense
-
-        // みずがため: みず技を受けるたびに ぼうぎょ +2（ダメージ後に発動するため かたやぶり でも消えない）。
-        // タイプは スキン特性・ウェザーボール等を反映した解決後のタイプで判定
-        const defenderWaterCompaction =
-          defender.abilityName === 'みずがため' &&
-          effectiveMoveType === 'みず' &&
-          targetsDefense
-
-        const hasPerHitDefShift = defenderWeakArmor || defenderStamina || defenderWaterCompaction
-
-        const subsequentInput: CalculateDamageInput = (defenderHadMultiscale || halfBerryActive)
-          ? {
-              ...calcInput,
-              defender: {
-                ...calcInput.defender,
-                abilityActivated: defenderHadMultiscale ? false : calcInput.defender.abilityActivated,
-              },
-              skipHalfBerry: halfBerryActive ? true : undefined,
-            }
-          : calcInput
-
-        function withPerHitDefShift(input: CalculateDamageInput, drops: number): CalculateDamageInput {
-          if (!hasPerHitDefShift || drops === 0) return input
-
-          const delta = (defenderWeakArmor ? -drops : 0) + (defenderStamina ? drops : 0) +
-            (defenderWaterCompaction ? 2 * drops : 0)
-          if (delta === 0) return input
-
-          const currentDef = input.defender.ranks.def ?? 0
-          const newDef = clampRank(currentDef + delta)
-          if (newDef === currentDef) return input
-
-          return {
-            ...input,
-            defender: { ...input.defender, ranks: { ...input.defender.ranks, def: newDef } },
-          }
-        }
+        const alwaysCrit = move.alwaysCrit === true
+        const identity = { slotIndex: slotIdx, moveName, shellSideArmPhysical }
 
         if (move.multiHit?.type === 'escalating') {
-          const powers = move.multiHit.powers
-          const baseMove = move
-
-          function calcEscalating(isCrit: boolean) {
-            const hitResults = powers.map((power, idx) => {
-              const baseInput = idx === 0 ? calcInput : subsequentInput
-              const hitInput = withPerHitDefShift(baseInput, idx)
-              return executeDamageCalculation({ ...hitInput, move: { ...baseMove, power }, isCritical: isCrit })
-            })
-
-            return { totalResult: createTotalResult(hitResults), hitResults }
-          }
-
-          const { totalResult: result, hitResults: perHitResults } = calcEscalating(alwaysCrit)
-          const { totalResult: critResult, hitResults: critPerHitResults } = calcEscalating(true)
+          const { powers } = move.multiHit
+          const calcHits = (isCritical: boolean) => powers.map((power, index) => {
+            const input = inputAt(index)
+            return executeDamageCalculation({ ...input, move: { ...input.move, power }, isCritical })
+          })
+          const perHitResults = calcHits(alwaysCrit)
+          const critPerHitResults = calcHits(true)
           return {
-            slotIndex: slotIdx, moveName, result, critResult, perHitResults, critPerHitResults,
-            shellSideArmPhysical,
+            ...identity,
+            result: createTotalResult(perHitResults),
+            critResult: createTotalResult(critPerHitResults),
+            perHitResults,
+            critPerHitResults,
           }
         }
 
-        const result = executeDamageCalculation({ ...calcInput, isCritical: alwaysCrit })
-        const critResult = executeDamageCalculation({ ...calcInput, isCritical: true })
+        const calculateHit = (index: number, isCritical: boolean) =>
+          executeDamageCalculation({ ...inputAt(index), isCritical })
+        const result = calculateHit(0, alwaysCrit)
+        const critResult = calculateHit(0, true)
 
-        let weakArmorPerHitResults: DamageResult[] | undefined
-        let weakArmorCritPerHitResults: DamageResult[] | undefined
-        if (move.multiHit?.type === 'fixed' && move.multiHit.count > 1 && hasPerHitDefShift) {
-          const count = move.multiHit.count
-          weakArmorPerHitResults = Array.from({ length: count }, (_, idx) => {
-            const hitInput = withPerHitDefShift(idx === 0 ? calcInput : subsequentInput, idx)
-            return executeDamageCalculation({ ...hitInput, isCritical: alwaysCrit })
-          })
-          weakArmorCritPerHitResults = Array.from({ length: count }, (_, idx) => {
-            const hitInput = withPerHitDefShift(idx === 0 ? calcInput : subsequentInput, idx)
-            return executeDamageCalculation({ ...hitInput, isCritical: true })
-          })
-        }
-
-        let weakArmorVariableRawResults: DamageResult[] | undefined
-        let weakArmorVariableRawCritResults: DamageResult[] | undefined
-        if (hasPerHitDefShift && move.multiHit?.type === 'variable') {
-          weakArmorVariableRawResults = Array.from({ length: 3 }, (_, i) => {
-            const hitInput = withPerHitDefShift(subsequentInput, i + 2)
-            return executeDamageCalculation({ ...hitInput, isCritical: alwaysCrit })
-          })
-          weakArmorVariableRawCritResults = Array.from({ length: 3 }, (_, i) => {
-            const hitInput = withPerHitDefShift(subsequentInput, i + 2)
-            return executeDamageCalculation({ ...hitInput, isCritical: true })
-          })
-        }
-
-        if (defenderHadMultiscale || halfBerryActive || hasPerHitDefShift) {
-          const rawSubsequentInput = withPerHitDefShift(subsequentInput, 1)
-          const rawResult = executeDamageCalculation({ ...rawSubsequentInput, isCritical: alwaysCrit })
-          const rawCritResult = executeDamageCalculation({ ...rawSubsequentInput, isCritical: true })
-          return {
-            slotIndex: slotIdx, moveName, result, critResult, rawResult, rawCritResult,
-            weakArmorPerHitResults, weakArmorCritPerHitResults,
-            weakArmorVariableRawResults, weakArmorVariableRawCritResults,
-            shellSideArmPhysical,
-          }
-        }
+        // 可変回数技では2発目を rawResult、3〜5発目を別配列で返す。
+        const multi = move.multiHit
+        const fixed = hasPerHitDefShift && multi?.type === 'fixed' && multi.count > 1
+        const variable = hasPerHitDefShift && multi?.type === 'variable'
+        const range = (start: number, count: number, critical: boolean) =>
+          Array.from({ length: count }, (_, i) => calculateHit(start + i, critical))
 
         return {
-          slotIndex: slotIdx, moveName, result, critResult,
-          weakArmorPerHitResults, weakArmorCritPerHitResults,
-          weakArmorVariableRawResults, weakArmorVariableRawCritResults,
-          shellSideArmPhysical,
+          ...identity,
+          result,
+          critResult,
+          weakArmorPerHitResults: fixed ? range(0, multi.count, alwaysCrit) : undefined,
+          weakArmorCritPerHitResults: fixed ? range(0, multi.count, true) : undefined,
+          weakArmorVariableRawResults: variable ? range(2, 3, alwaysCrit) : undefined,
+          weakArmorVariableRawCritResults: variable ? range(2, 3, true) : undefined,
+          ...(needsRawResult && {
+            rawResult: calculateHit(1, alwaysCrit),
+            rawCritResult: calculateHit(1, true),
+          }),
         }
       } catch {
         return null

@@ -1,11 +1,11 @@
 # Pokemon Champions Damage Calc — Compressed Context Memory
 
 ## Meta
-repo=`advancehacker9361/pokemon-champions-damage-calc` | branch=`claude/debug-pokemon-damage-calc-Rd6jZ` | ver=3.12.3 | lang=React18+TS+Vite6+Zustand5+TailwindCSS | PWA=vite-plugin-pwa | test=vitest(171pass) | deploy=GH-Pages(Actions) | url=`https://advancehacker9361.github.io/pokemon-champions-damage-calc/`
+repo=`advancehacker9361/pokemon-champions-damage-calc` | branch=`feat/v5.0.0` | ver=5.0.0 | lang=React18+TS+Vite6+Zustand5+TailwindCSS | PWA=vite-plugin-pwa | test=vitest(76files,1638pass) | deploy=GH-Pages(Actions) | url=`https://advancehacker9361.github.io/pokemon-champions-damage-calc/`
 
 ## Arch: Clean 5層 w/ path aliases @/{domain,application,data,presentation,infrastructure}
 ```
-src/domain/       # 計算,モデル,定数 (DamageCalculator,BattleSequenceCalc,KoProbabilityCalc,StatCalculator,SpecialMoveCalc,CritRank)
+src/domain/       # 計算,モデル,定数 (DamageCalculator+damage/,BattleSequenceCalc+sequence/,PassiveEffect+passive/,KoProbabilityCalc,StatCalculator,SpecialMoveCalc,TypeLoss,itemTypeBoost) ※ESLintで他4層へのimport禁止
 src/application/  # UC (CalculateDamageUseCase,CalculateMoveResultsUseCase) ※FindOptimalSp/AccumDurability=v3.12で削除
 src/data/         # JSON+Repo (pokemon/mega/moves/abilities/items/natures/type-chart) ※外部API無
 src/presentation/ # React(components/store/hooks/pages)
@@ -175,6 +175,10 @@ findById,search(query,limit),**getMegaByKey(key)**,getMegaByBaseId(id),**getMega
 - **v3.12.3**: タブkeyboard, 検索改善, SP上限警告, MoveMetaChips
 - **PR#64**: items.json 49→131, DamageCalc+テスト拡充(ちからのハチマキ/ものしりメガネ/パンチグローブ/しんかのきせき/ふうせん/プレート/ジュエル/メトロノーム/ほのおのたてがみ/シェルアーマー)
 - **PR#65**: SP警告リバート+debug.md
+- **v4.0.0**: レギュレーションM-D整合・4段階4096連結補正・@smogon/calc 542件クロスチェック・みがわり/常時効果・きずなへんげゲッコウガ
+- **v4.0.1**: 日本語内部データの公式和名突合
+- **v4.1.0**: はねやすめ・もえつきる・でんこうそうげきによるタイプ消失
+- **v5.0.0**: Phase1(被ダメ側ドレイン/反動・固定連続技ターン境界・タイプ強化アイテムJSON移行・GH Actions Node24対応) / Phase2(ダメージ進行周り中心のUX/UI大規模リデザイン・WCAG AA対応) / Phase3(全5層大規模リファクタリング・ESLint層境界強制・警告ゼロ)
 
 ## 削除済ファイル (v3.12)
 - src/application/usecases/FindOptimalSpUseCase.ts
@@ -184,14 +188,13 @@ findById,search(query,limit),**getMegaByKey(key)**,getMegaByBaseId(id),**getMega
 - src/presentation/components/results/AccumDurabilityPanel.tsx
 
 ## 既知パターン/制約
-- 持ち物効果=日本語名文字列判定(calcTag未使用)→名称ゆれ=バグリスク
-- 累積で「2番目以降エントリで初半減実発動」未対応(マルチスケイル既存制限と同様)
 - 16段乱数(85-100%)=Pokemon Champions固有(v2.0で15段→v3.1.5で16段に修正)
-- GH Actions Node.js20 deprecation warning有
+- 累積で「2番目以降エントリで初半減実発動」未対応(マルチスケイル既存制限と同様)
+- 解決済み(v5.0.0): タイプ強化アイテムのJSON移行(`items.json`→`itemTypeBoost.ts`)、被ダメ側ドレイン/反動、固定連続技のターン境界進行、GH Actions Node 24対応
 
-## Tests: 171 pass (11 files)
-BattleSequenceCalc(33), pkdxCrossCheck(10), DamageCalculator(36), KoProbabilityCalc(18), CalculateDamageUseCase(5), data-integrity(26), StatPoints(19), StatCalculator(18), CalculateMoveResultsUseCase(2), progressionStore(3→実際6assertions), FoulPlay(1)
+## Tests: 1,638 pass (76 files)
+`@smogon/calc` 542件・`pkdx` 10件を含む全76ファイル・1,638件合格
 
 ## Git状態
-branch `claude/debug-pokemon-damage-calc-Rd6jZ` = mainと同期済(c6b325f merge) | typecheck✓ | 171tests✓ | lint未確認
-plan.md, debug.md = Codex作成,main上に存在(作業記録用)
+branch `feat/v5.0.0` (v5.0.0 Phase 1〜4 完了) | typecheck✓ | lint✓(エラー0・警告0) | 76files/1638tests✓ | build✓(警告0)
+docs: `plan.md`, `CHANGELOG.md`, `CLAUDE.md`, `context-memory.md`, `docs/v5.0.0-ux-ui-design.md`, `docs/v5.0.0-refactoring-plan.md`

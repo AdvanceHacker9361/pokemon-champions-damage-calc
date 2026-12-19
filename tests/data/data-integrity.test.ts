@@ -12,6 +12,7 @@ import pokemonData from '@/data/json/pokemon.json'
 import megaData from '@/data/json/pokemon-mega.json'
 import movesData from '@/data/json/moves.json'
 import abilitiesData from '@/data/json/abilities.json'
+import { ITEM_TYPE_BOOSTS } from '@/domain/constants/itemTypeBoost'
 import itemsData from '@/data/json/items.json'
 import naturesData from '@/data/json/natures.json'
 import { NATURE_TABLE, getNatureModifier } from '@/domain/constants/natureModifiers'
@@ -605,6 +606,15 @@ describe('abilities.json integrity', () => {
 // アイテムデータのテスト
 // ────────────────────────────────────────────────
 describe('items.json integrity', () => {
+  it('Domain のタイプ強化表が旧表記も含めて一致する', () => {
+    const expected = new Map()
+    for (const item of items) {
+      if (!item.typeBoost) continue
+      for (const name of [item.name, ...(item.aliases ?? [])]) expected.set(name, item.typeBoost)
+    }
+    expect(ITEM_TYPE_BOOSTS).toEqual(expected)
+  })
+
   it('should have at least 30 items', () => {
     expect(items.length).toBeGreaterThanOrEqual(30)
   })
@@ -617,6 +627,24 @@ describe('items.json integrity', () => {
       if (!item.calcTag) errors.push(`${item.nameEn}: missing calcTag`)
     }
     expect(errors).toHaveLength(0)
+  })
+
+  it('タイプ強化とジュエルの補正値・対応タイプ・旧表記に欠落や衝突がない', () => {
+    const names = items.flatMap(item => [item.name, ...(item.aliases ?? [])])
+    expect(new Set(names).size).toBe(names.length)
+
+    const boosts = items.flatMap(({ name, calcTag, typeBoost }) =>
+      typeBoost ? [{ name, calcTag, ...typeBoost }] : [],
+    )
+    expect(boosts).toHaveLength(18 + 5 + 17 + 18) // 通常・おこう・プレート・ジュエル
+    for (const item of boosts) {
+      expect(VALID_TYPES.has(item.type), item.name).toBe(true)
+      expect(item.modifier, item.name).toBe(item.calcTag.endsWith('-gem') ? 5325 : 4915)
+    }
+    for (const modifier of [4915, 5325]) {
+      const types = boosts.filter(item => item.modifier === modifier).map(item => item.type)
+      expect(new Set(types)).toEqual(VALID_TYPES)
+    }
   })
 
   it('should include essential damage calc items', () => {

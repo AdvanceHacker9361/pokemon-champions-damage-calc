@@ -1,3 +1,4 @@
+import { createNameSearch } from './nameSearch'
 import abilitiesData from '@/data/json/abilities.json'
 import type { AbilityRecord } from '@/data/schemas/types'
 
@@ -12,12 +13,5 @@ export const AbilityRepository = {
     return abilities.find(a => a.name === name)
   },
 
-  search(query: string, limit = 20): AbilityRecord[] {
-    if (!query.trim()) return abilities.slice(0, limit)
-    const q = query.trim()
-    const ql = q.toLowerCase()
-    return abilities
-      .filter(a => a.name.includes(q) || a.nameEn.toLowerCase().includes(ql))
-      .slice(0, limit)
-  },
+  search: createNameSearch(abilities),
 }

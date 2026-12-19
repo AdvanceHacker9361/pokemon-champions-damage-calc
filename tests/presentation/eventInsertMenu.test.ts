@@ -3,7 +3,9 @@ import {
   INSERT_EVENT_ACTIONS,
   INSERT_EVENT_GROUPS,
   INSERT_EVENT_GROUP_LABELS,
+  QUICK_ADD_ACTIONS,
   findInsertEventAction,
+  partitionInsertActions,
   type InsertEventCtx,
 } from '@/presentation/components/results/eventInsertActions'
 
@@ -11,36 +13,37 @@ const BOTH_MEGA: InsertEventCtx = { attackerCanMega: true, defenderCanMega: true
 const NO_MEGA: InsertEventCtx = { attackerCanMega: false, defenderCanMega: false }
 
 describe('EventInsertMenu catalog', () => {
-  it('groups: ターン進行 と 手動HP補正 の2種のみ', () => {
-    expect(INSERT_EVENT_GROUPS).toEqual(['turn', 'manual'])
-    expect(INSERT_EVENT_GROUP_LABELS.turn).toBe('ターン進行')
-    expect(INSERT_EVENT_GROUP_LABELS.manual).toBe('手動HP補正')
+  it('groups: HP変動・反撃 / ターン・身代わり・痛み分け / メガシンカ・きのみ の3種', () => {
+    expect(INSERT_EVENT_GROUPS).toEqual(['hp', 'turn', 'mega'])
+    expect(INSERT_EVENT_GROUP_LABELS.hp).toBe('HP変動・反撃')
+    expect(INSERT_EVENT_GROUP_LABELS.turn).toBe('ターン・身代わり・痛み分け')
+    expect(INSERT_EVENT_GROUP_LABELS.mega).toBe('メガシンカ・きのみ')
   })
 
-  it('ターン進行グループに規定の10アクションが揃っている', () => {
-    const turnKeys = INSERT_EVENT_ACTIONS.filter(a => a.group === 'turn').map(a => a.key)
-    expect(turnKeys).toEqual([
-      'incoming',
+  it('HP変動・反撃グループに被ダメと定数ダメ/回復の5アクションが揃っている', () => {
+    const keys = INSERT_EVENT_ACTIONS.filter(a => a.group === 'hp').map(a => a.key)
+    expect(keys).toEqual(['incoming', 'defenderConst', 'defenderRecover', 'attackerConst', 'attackerRecover'])
+  })
+
+  it('ターン・身代わり・痛み分けグループに5アクションが揃っている', () => {
+    const keys = INSERT_EVENT_ACTIONS.filter(a => a.group === 'turn').map(a => a.key)
+    expect(keys).toEqual([
       'painSplit',
       'setupTurn-attacker',
       'setupTurn-defender',
       'substitute-defender',
       'substitute-attacker',
-      'megaEvolve-attacker',
-      'megaEvolve-defender',
-      'rearmBerry-attacker',
-      'rearmBerry-defender',
     ])
   })
 
-  it('手動HP補正グループに規定の4アクションが揃っている', () => {
-    const manualKeys = INSERT_EVENT_ACTIONS.filter(a => a.group === 'manual').map(a => a.key)
-    expect(manualKeys).toEqual([
-      'defenderConst',
-      'defenderRecover',
-      'attackerConst',
-      'attackerRecover',
-    ])
+  it('メガシンカ・きのみグループにメガ2件とリサイクル2件が揃っている', () => {
+    const keys = INSERT_EVENT_ACTIONS.filter(a => a.group === 'mega').map(a => a.key)
+    expect(keys).toEqual(['megaEvolve-attacker', 'megaEvolve-defender', 'rearmBerry-attacker', 'rearmBerry-defender'])
+  })
+
+  it('全14アクションが存在し、すべて いずれかのグループに属する', () => {
+    expect(INSERT_EVENT_ACTIONS).toHaveLength(14)
+    for (const a of INSERT_EVENT_ACTIONS) expect(INSERT_EVENT_GROUPS).toContain(a.group)
   })
 
   it('宿り木 (leechSeed) はカタログに含まれない（V3.18.0でカタログ方式へ移行のため撤去）', () => {
@@ -129,5 +132,58 @@ describe('dispatch 種別の整合性', () => {
       const action = findInsertEventAction(key)!
       expect(action.dispatch).toEqual({ type: 'event', kind: key })
     }
+  })
+})
+
+describe('partitionInsertActions（出し分け）', () => {
+  const keysOf = (ctx: InsertEventCtx) => {
+    const p = partitionInsertActions(ctx)
+    return {
+      primary: p.primary.flatMap(g => g.actions.map(a => a.key)),
+      deferred: p.deferred.map(a => a.key),
+    }
+  }
+
+  it('メガ不可ならメガ項目は primary にも deferred にも出ない', () => {
+    const { primary, deferred } = keysOf(NO_MEGA)
+    expect(primary).not.toContain('megaEvolve-attacker')
+    expect(primary).not.toContain('megaEvolve-defender')
+    expect(deferred).not.toContain('megaEvolve-attacker')
+  })
+
+  it('メガ可なら対応する側のメガ項目が primary に出る', () => {
+    expect(keysOf({ attackerCanMega: true, defenderCanMega: false }).primary)
+      .toEqual(expect.arrayContaining(['megaEvolve-attacker']))
+    expect(keysOf({ attackerCanMega: true, defenderCanMega: false }).primary)
+      .not.toContain('megaEvolve-defender')
+  })
+
+  it('きのみ未設定のリサイクルは deferred、設定済みなら primary', () => {
+    const none = keysOf({ ...BOTH_MEGA, hasAttackerBerry: false, hasDefenderBerry: false })
+    expect(none.deferred).toEqual(['rearmBerry-attacker', 'rearmBerry-defender'])
+    expect(none.primary).not.toContain('rearmBerry-attacker')
+
+    const defOnly = keysOf({ ...BOTH_MEGA, hasAttackerBerry: false, hasDefenderBerry: true })
+    expect(defOnly.deferred).toEqual(['rearmBerry-attacker'])
+    expect(defOnly.primary).toContain('rearmBerry-defender')
+  })
+
+  it('きのみフラグ未指定（undefined）は設定済み扱いで primary に出る', () => {
+    const r = keysOf(BOTH_MEGA)
+    expect(r.deferred).toEqual([])
+    expect(r.primary).toEqual(expect.arrayContaining(['rearmBerry-attacker', 'rearmBerry-defender']))
+  })
+
+  it('全部可視のとき primary は14件すべて', () => {
+    expect(keysOf(BOTH_MEGA).primary).toHaveLength(14)
+  })
+})
+
+describe('QUICK_ADD_ACTIONS', () => {
+  it('頻出4件が既存アクションキーを指す', () => {
+    expect(QUICK_ADD_ACTIONS.map(q => q.key)).toEqual([
+      'incoming', 'defenderRecover', 'defenderConst', 'setupTurn-attacker',
+    ])
+    for (const q of QUICK_ADD_ACTIONS) expect(findInsertEventAction(q.key)).toBeDefined()
   })
 })
