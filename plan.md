@@ -968,3 +968,22 @@
 - 実装: `TypeLoss.ts`（`applyTypeLoss`）、ストアの `types` を実効タイプとして保つ方式、パネルの「タイプ変化」トグル、ダメージ進行での自動反映（もえつきる・でんこうそうげき 使用後）。詳細は CLAUDE.md「V4.1.0」
 - 検証: typecheck / lint / vitest / build、ヘッドレスブラウザで はねやすめ中のカイリューに じしん が当たることを確認
 - 残課題: はねやすめ の時系列自動管理、加算済み与ダメへの途中からのタイプ消失反映
+
+## 2026-12-19 v5.0.0 大規模改修（残課題解消・UX/UI リデザイン・全5層リファクタリング）
+
+- ユーザー指示: 各 CLI のフロンティアモデルを活用して v5.0.0 を実装し、設計・改修記録を Markdown に残す
+  1. Phase 1（"その他" の残課題4項目）: **GPT-6.3-Astra ＋ GPT系サブエージェント**（コミット `8e9ad3d`）
+     - 被ダメ側のドレイン・反動による防御側 HP 変動を `BattleSequenceCalc` / `useBattleSequence` に反映
+     - 固定連続技のターン境界進行（`multiHit` 化＋旧セッション移行）
+     - タイプ強化アイテムを `items.json` に移行し、`scripts/generate-item-boosts.mjs` 経由で `itemTypeBoost.ts` を生成
+     - GitHub Actions（`ci.yml` / `deploy.yml`）を Node 24 対応アクションへ更新
+  2. Phase 2（UX/UI 大規模リデザイン・ダメージ進行周り中心）: **UX = Gemini 4 Carbon ＋ Gemini系サブエージェント / UI = Claude Fable 5.2 ＋ Claude系サブエージェント**（コミット `2eeaf1f`）
+     - 設計書 `docs/v5.0.0-ux-ui-design.md` を策定し、ダメージ進行パネル・タイムライン・ヘッダー・常時効果/きのみタブ・ゴースト行統合（`AutoEffectGhostRow`）・`QuickAddBar`・`RowActionMenu`・WCAG AA コントラスト改善を実装
+  3. Phase 3（全体大規模リファクタリング）: **GPT-6.3-Astra メインオーケストレーション ＋ GPT系・Claude Fable 5.2 サブエージェント**（コミット `0ca6931`）
+     - 設計・監査記録 `docs/v5.0.0-refactoring-plan.md` を策定
+     - Track A（Domain / Application / Data / Infrastructure）を GPT-6.3-Astra ＋ GPT系サブエージェントで分割・ESLint 層境界ルール追加
+     - Track B（Presentation B1〜B6: `useBattleSequence`, `PokemonPanel`, `MegaToggle`, `DamageResultRow`, `EventRow`, `pokemonStore`, `sessionSnapshot`）を Claude Fable 5.2 ＋ Claude系サブエージェントで分割・`react-refresh` 警告解消
+     - 最終監査（不要型断言除去、`caniuse-lite` 更新、Chrome 実機動作確認）を実施
+  4. Phase 4（v5.0.0 バージョン更新・Markdown 記録更新・最終検証）
+- 検証: `npm run typecheck` 合格 / `npm run lint` エラー0・警告0 / `npm test` **76ファイル・1,638テスト全件合格**（`@smogon/calc` 542件・`pkdx` 10件含む）/ `npm run build` 成功・警告0
+- Current Status: `feat/v5.0.0` ブランチに Phase 1〜4 をコミット完了。`sho-pc` 同期用 git bundle 作成済み

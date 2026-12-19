@@ -3,7 +3,7 @@
 ## プロジェクト概要
 
 ポケモンチャンピオンズ向けダメージ計算機（React + TypeScript + Vite）。  
-GitHub Pages でホスティング、PWA 対応。現在バージョン: **4.1.0**
+GitHub Pages でホスティング、PWA 対応。現在バージョン: **5.0.0**
 
 - 本番 URL: `https://advancehacker9361.github.io/pokemon-champions-damage-calc/`
 - リポジトリ: `advancehacker9361/pokemon-champions-damage-calc`
@@ -802,6 +802,22 @@ src/
 #### テスト
 - `BattleSequenceCalc.test.ts` に3件追加（1D primitive `calcCombinedKoProbability` との一致 / `extractDefenderDamageDistribution` / `attackerHp` 指定痛み分け）
 
+### V5.0.0: 残課題解消・UX/UI 大規模リデザイン・全5層リファクタリング（2026-12-19）
+
+- **Phase 1（残課題4項目の解消）**:
+  - **被ダメ側のドレイン・反動**: `incoming` イベントで防御側の吸収技・反動技・いのちのたま・ごつごつメットによる防御側 HP 変動と相打ち・きのみ発動を 2D 同時分布 DP に統合
+  - **固定連続技のターン境界進行**: 固定連続技を `multiHit` として 1 ターン内にまとめ、ターン末処理（定数ダメージ/回復・はんすう/しゅうかく・きょけんとつげき解除）を正確なターン境界で適用。旧保存データからの自動移行も実装
+  - **タイプ強化アイテムの JSON 移行**: `src/data/json/items.json` を正本とし、`scripts/generate-item-boosts.mjs` で `src/domain/constants/itemTypeBoost.ts` を生成。`tests/data/data-integrity.test.ts` で全件整合を検証
+  - **GitHub Actions Node 24 対応**: `.github/workflows/ci.yml`・`deploy.yml` のアクション更新により Node 20 非推奨警告を解消
+- **Phase 2（UX/UI 大規模リデザイン、`docs/v5.0.0-ux-ui-design.md`）**:
+  - ダメージ進行パネル・結果ヘッダー・タイムライン・常時効果/きのみタブの情報階層を再整理し、WCAG AA コントラスト基準へ対応
+  - `QuickAddBar`・`RowActionMenu`・`HelpPopover` を導入し、自動効果ゴースト行を `AutoEffectGhostRow` に統合（旧 `PassiveGhostRow` / `SubstituteGhostRow` を置換）
+- **Phase 3（全5層大規模リファクタリング、`docs/v5.0.0-refactoring-plan.md`）**:
+  - **Domain**: `DamageCalculator`（`calculators/damage/`）、`BattleSequenceCalc`（`calculators/sequence/`）、`PassiveEffect`（`models/passive/`）、`PassiveEffectExpansion`（`calculators/passive/`）へ分割。ESLint で Domain から他4層への静的 import を禁止
+  - **Application / Data / Infrastructure**: `moveHitInputs.ts` 分離、4リポジトリ検索を `repositories/nameSearch.ts` に統合、`__APP_VERSION__` を `src/infrastructure/version.ts` 内に閉じ込め
+  - **Presentation**: `useBattleSequence`（`battleSequence/`）、`PokemonPanel`（`panel/`）、`MegaToggle`（`MegaToggleView.tsx`＋`megaFormLabel.ts`＋再公開バレル）、`DamageResultRow`（`damageRow/`）、`EventRow`（`eventRow/`）、`pokemonStore`（`pokemon/`）、`sessionSnapshot`（`session/`）へ分割し、ESLint 警告 0 件を達成
+- テスト: **76 ファイル・1,638 テスト全件合格**（`@smogon/calc` 542 件・`pkdx` 10 件を含む）
+
 ### V4.1.0: 技によるタイプ消失（はねやすめ・もえつきる・でんこうそうげき）（2026-12-13）
 
 - **ドメイン** `src/domain/calculators/TypeLoss.ts`: `applyTypeLoss(types, { roostActive, burnedUp, doubleShocked })`（Showdown `setType` / `roost.onType` / `getTypes` 準拠）。もえつきる・でんこうそうげき は該当タイプを取り除く（単タイプは空配列＝タイプなし）。はねやすめ は ひこう を取り除き、ひこう単は ノーマル（先に「タイプなし」枠があれば ノーマル にならない）。変化がなければ同一参照を返す。`TYPE_LOSS_MOVES`（技名 → フラグ）
@@ -1467,7 +1483,10 @@ type ProgressionEvent =
 | `src/domain/calculators/ShellSideArm.ts` | シェルアームズの物理/特殊解決（`resolveShellSideArmCategory` / `resolveShellSideArm`）。ユースケース層 `prepareMoveForCalculation` から 1 回だけ呼ぶ（V4.0.0） |
 | `src/domain/calculators/TypeLoss.ts` | 技によるタイプ消失（はねやすめ・もえつきる・でんこうそうげき）の実効タイプ解決。`applyTypeLoss` / `TYPE_LOSS_MOVES`（V4.1.0） |
 | `src/domain/calculators/SubstituteBypass.ts` | みがわり貫通（すりぬけ・すじがねいり・音技）と壁無視（すりぬけ）の判定。結果行バッジとエンジンの壁補正で共有（V4.0.0） |
-| `src/presentation/components/results/SubstituteGhostRow.tsx` / `substituteGhostText.ts` | みがわりの作成・被弾・破壊・貫通を示す読み取り専用ゴースト行と文言ヘルパー（V4.0.0） |
+| `src/domain/calculators/{damage,sequence,passive}/` | V5.0.0 で分割したダメージ計算・2D シーケンス・常時効果展開の内部モジュール群 |
+| `src/domain/constants/itemTypeBoost.ts` / `scripts/generate-item-boosts.mjs` | `items.json` を正本とするタイプ強化アイテム補正表と生成スクリプト（V5.0.0） |
+| `src/presentation/components/results/AutoEffectGhostRow.tsx` / `QuickAddBar.tsx` / `RowActionMenu.tsx` | 統合ゴースト行・クイック追加バー・行アクションメニュー（V5.0.0） |
+| `docs/v5.0.0-ux-ui-design.md` / `docs/v5.0.0-refactoring-plan.md` | V5.0.0 の UX/UI 設計書および全5層リファクタリング設計・監査記録 |
 | `scripts/check-regulation-roster.mjs` | 新レギュレーションの名簿と Showdown データから未収録ポケモン/メガ/持ち物/技と習得技の収録漏れを洗い出す（V4.0.0） |
 | `tests/domain/smogonCrossCheck.test.ts` | `@smogon/calc`（Gen 9）との 16 ロール突合（542 ケース）。補正の段階・連結・丸めの回帰防止 |
 | `tests/domain/pkdxCrossCheck.test.ts` | pkdx v0.4.12 の damage engine との挙動一致テスト |
