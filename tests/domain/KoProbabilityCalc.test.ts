@@ -104,12 +104,12 @@ describe('KoProbabilityCalc', () => {
       // 1発あたり一様ロール 10 のみ（簡略化のため 1要素ロール配列）
       const rolls = [10]
       const dist = calcVariableHitsSingleUsageDist(rolls, VARIABLE_MULTI_HIT_DIST, rolls)
-      // 2発=20 (P=1/3), 3発=30 (P=1/3), 4発=40 (P=1/6), 5発=50 (P=1/6)
+      // 2発=20 (P=7/20), 3発=30 (P=7/20), 4発=40 (P=3/20), 5発=50 (P=3/20)
       expect(dist.size).toBe(4)
-      expect(dist.get(20)).toBeCloseTo(1 / 3, 6)
-      expect(dist.get(30)).toBeCloseTo(1 / 3, 6)
-      expect(dist.get(40)).toBeCloseTo(1 / 6, 6)
-      expect(dist.get(50)).toBeCloseTo(1 / 6, 6)
+      expect(dist.get(20)).toBeCloseTo(7 / 20, 6)
+      expect(dist.get(30)).toBeCloseTo(7 / 20, 6)
+      expect(dist.get(40)).toBeCloseTo(3 / 20, 6)
+      expect(dist.get(50)).toBeCloseTo(3 / 20, 6)
     })
 
     it('5発相当のダメージ1回分が常に5発当たる前提より KO 確率が低くなる', () => {
@@ -118,21 +118,21 @@ describe('KoProbabilityCalc', () => {
       // 旧バグ実装相当: usages=5 で 5スロット → P(KO) = 1.0（常に5発当たる前提）
       const buggy = calcCombinedKoProbability([rolls, rolls, rolls, rolls, rolls], 50)
       expect(buggy).toBe(1.0)
-      // 新実装: 1使用分の加重分布で 1スロット → P(KO) = P(5発) = 1/6
+      // 新実装: 1使用分の加重分布で 1スロット → P(KO) = P(5発) = 3/20
       const dist = calcVariableHitsSingleUsageDist(rolls, VARIABLE_MULTI_HIT_DIST, rolls)
       const proper = calcCombinedKoProbability([dist], 50)
-      expect(proper).toBeCloseTo(1 / 6, 6)
+      expect(proper).toBeCloseTo(3 / 20, 6)
     })
 
     it('複数スロット（他技 + 変動連続技）の畳み込みが正しい', () => {
       // 他技: ロール [40] (固定 40 ダメ)
       // 変動連続技: 1発10ダメ → 1使用分の分布
-      // 合算: 40 + (20|30|40|50) = 60 (1/3), 70 (1/3), 80 (1/6), 90 (1/6)
-      // 防御側 HP=75 → KO は damage>=75 → 80 (1/6) + 90 (1/6) = 2/6 = 1/3
+      // 合算: 40 + (20|30|40|50) = 60 (7/20), 70 (7/20), 80 (3/20), 90 (3/20)
+      // 防御側 HP=75 → KO は damage>=75 → 80 (3/20) + 90 (3/20) = 6/20 = 0.3
       const other = [40]
       const variableDist = calcVariableHitsSingleUsageDist([10], VARIABLE_MULTI_HIT_DIST, [10])
       const prob = calcCombinedKoProbability([other, variableDist], 75)
-      expect(prob).toBeCloseTo(1 / 3, 6)
+      expect(prob).toBeCloseTo(0.3, 6)
     })
 
     it('ばけのかわで1発目が無効でも残り1〜4発を加重分布として計算する', () => {
@@ -140,12 +140,12 @@ describe('KoProbabilityCalc', () => {
 
       // 本来の2〜5発から初撃を除き、10/20/30/40ダメージになる。
       expect(dist.size).toBe(4)
-      expect(dist.get(10)).toBeCloseTo(1 / 3, 6)
-      expect(dist.get(20)).toBeCloseTo(1 / 3, 6)
-      expect(dist.get(30)).toBeCloseTo(1 / 6, 6)
-      expect(dist.get(40)).toBeCloseTo(1 / 6, 6)
+      expect(dist.get(10)).toBeCloseTo(7 / 20, 6)
+      expect(dist.get(20)).toBeCloseTo(7 / 20, 6)
+      expect(dist.get(30)).toBeCloseTo(3 / 20, 6)
+      expect(dist.get(40)).toBeCloseTo(3 / 20, 6)
       const expected = [...dist].reduce((sum, [dmg, probability]) => sum + dmg * probability, 0)
-      expect(expected).toBeCloseTo(65 / 3, 6)
+      expect(expected).toBeCloseTo(21, 6)
     })
   })
 

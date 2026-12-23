@@ -142,3 +142,20 @@ describe('復元後のタブ間独立性', () => {
     expect(restored.attacker.baseStats).not.toBe(snap.attacker.baseStats)
   })
 })
+
+it('旧標準分布を実際のセッション復元で移行し、特殊分布を維持する', () => {
+  const oldDist = [2, 3, 4, 5].map(hits => ({ hits, prob: hits <= 3 ? 1 / 3 : 1 / 6 }))
+  const distributions = [oldDist, getVariableMultiHitDist('スキルリンク', null), getVariableMultiHitDist('', 'いかさまダイス')]
+  const events = distributions.map((variableHitDist, i) => ({
+    ...oldFixedAttack(), id: String(i), moveName: 'スケイルショット', variableHitDist,
+  }))
+  const snap = snapshotLiveState()
+  restoreState({ ...snap, progression: { ...snap.progression, events } })
+  const restored = useProgressionStore.getState().events
+  expect(restored).toEqual(events.map((ev, i) => ({
+    ...ev, variableHitDist: i === 0 ? getVariableMultiHitDist('', null) : distributions[i],
+  })))
+  const migrated = migrateProgressionSnapshot({ ...snap.progression, events: restored })
+  expect(migrated.events).toEqual(restored)
+  useProgressionStore.getState().clear()
+})

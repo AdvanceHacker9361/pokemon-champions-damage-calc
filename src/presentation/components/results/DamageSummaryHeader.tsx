@@ -215,7 +215,7 @@ function MobileBarBody({ onSwap }: { onSwap: () => void }) {
         <span className="shrink-0 text-sm font-bold tabular-nums text-fg">
           {strongest.summary.min}〜{strongest.summary.max}
         </span>
-        <span className={`shrink-0 ${v.pillClass}`}>{koLabelText(strongest.summary.koResult)}</span>
+        <span className={`shrink-0 ${v.pillClass}`}>{koLabelText(strongest.summary.koResult, !!strongest.summary.variableSummary && strongest.summary.disguiseFlatDmg === 0)}</span>
       </>
     )
     jump = (

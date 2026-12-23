@@ -6,6 +6,7 @@ import { DamageBar } from './DamageBar'
 import {
   calcVariableMultiHitKoWithCrit,
   getVariableMultiHitDist,
+  meanRoll,
 } from '@/domain/calculators/KoProbabilityCalc'
 import { calcCritChance } from '@/domain/calculators/CritRank'
 import { computeMoveDisplaySummary } from '@/presentation/hooks/computeMoveDisplaySummary'
@@ -190,7 +191,7 @@ export function DamageResultRow(props: DamageResultRowProps) {
   const critRate = isAlwaysCrit ? 1.0 : moveCritChance
 
   const isVariableMultiHit = multiHit?.type === 'variable'
-  const variableCritSummary = isVariableMultiHit && isDisguiseIntact
+  const variableCritSummary = isVariableMultiHit
     ? calcVariableMultiHitKoWithCrit(
         variableFirstRolls, variableFirstCritRolls, isForcedCrit ? 1.0 : moveCritChance,
         defenderMaxHp, variableMultiHitDist, variableRawRolls, variableRawCritRolls,
@@ -210,11 +211,8 @@ export function DamageResultRow(props: DamageResultRowProps) {
     ? calcDrainRange(displayMin, displayMax, drainRate, defenderMaxHp, drainBoosted)
     : null
   const attackerMaxHp = attackerBaseHp > 0 ? calculateHP(attackerBaseHp, attackerSpHp) : 0
-  const avgNormal = (displayMin + displayMax) / 2
-  const avgCrit = (
-    displayEffectiveCritRolls[0]
-    + displayEffectiveCritRolls[displayEffectiveCritRolls.length - 1]
-  ) / 2
+  const avgNormal = meanRoll(displayEffectiveRolls)
+  const avgCrit = meanRoll(displayEffectiveCritRolls)
   const expectedDmg = hitRate * (variableCritSummary?.expectedDmg
     ?? (critRate * avgCrit + (1 - critRate) * avgNormal))
 
@@ -275,7 +273,7 @@ export function DamageResultRow(props: DamageResultRowProps) {
           <span className="text-xs tabular-nums text-fg-muted">
             ({displayPercentMin.toFixed(1)}%〜{displayPercentMax.toFixed(1)}%)
           </span>
-          <span className={`self-center ${koVisual.pillClass}`}>{koLabelText(displayKoResult)}</span>
+          <span className={`self-center ${koVisual.pillClass}`}>{koLabelText(displayKoResult, isVariableMultiHit && !isDisguiseIntact)}</span>
         </div>
       </div>
 

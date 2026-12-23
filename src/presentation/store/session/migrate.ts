@@ -1,3 +1,4 @@
+import { VARIABLE_MULTI_HIT_DIST } from '@/domain/calculators/KoProbabilityCalc'
 import { MoveRepository } from '@/data/repositories/MoveRepository'
 import { defaultBerryConfig, normalizeBerryConfig, type ProgressionEvent } from '../progressionStore'
 import { TURN_END_ORDER, type PassiveEffect } from '@/domain/models/PassiveEffect'
@@ -38,6 +39,16 @@ function migrateFixedHits(ev: ProgressionEvent): ProgressionEvent {
   }
 }
 
+/** v5.0.1: 旧標準分布のみを新しい標準分布に移行する。 */
+function migrateVariableHits(ev: ProgressionEvent): ProgressionEvent {
+  if (ev.kind !== 'attack' || ev.variableHitDist?.length !== 4) return ev
+  const dist = ev.variableHitDist
+  const isLegacy = VARIABLE_MULTI_HIT_DIST.every(({ hits }) =>
+    dist.some(d => d.hits === hits && d.prob === (hits <= 3 ? 1 / 3 : 1 / 6)),
+  )
+  return isLegacy ? { ...ev, variableHitDist: VARIABLE_MULTI_HIT_DIST.map(d => ({ ...d })) } : ev
+}
+
 /**
  * 旧フィールド（constDmg / constRec / poisonTurns / leechSeed イベント）から
  * 常時効果（passiveEffects）を生成する移行処理（V3.18.0）。
@@ -48,7 +59,7 @@ function migrateFixedHits(ev: ProgressionEvent): ProgressionEvent {
 export function migrateProgressionSnapshot(p: ProgressionSnapshot): ProgressionSnapshot {
   // きのみの移行は常時効果の移行と独立（V3.18.0 期のスナップショットは
   // passiveEffects を持ちつつ旧きのみフィールドだけを持つため）
-  const events = p.events.map(migrateFixedHits)
+  const events = p.events.map(migrateFixedHits).map(migrateVariableHits)
   const berryMigrated = migrateBerrySnapshot(events.some((e, i) => e !== p.events[i]) ? { ...p, events } : p)
   if (berryMigrated.passiveEffects !== undefined) return berryMigrated
   return migratePassiveSnapshot(berryMigrated)

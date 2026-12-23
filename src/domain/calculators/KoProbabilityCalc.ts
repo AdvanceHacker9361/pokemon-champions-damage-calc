@@ -110,7 +110,7 @@ export function calcKoProbabilityForNHits(
 
 /**
  * 連続技（2〜5回ランダム）のKO確率と期待ダメージを計算
- * 回数分布: P(2)=1/3, P(3)=1/3, P(4)=1/6, P(5)=1/6
+ * 回数分布: P(2)=7/20, P(3)=7/20, P(4)=3/20, P(5)=3/20
  */
 export interface VariableMultiHitResult {
   /** 各ヒット数ごとのKO確率 */
@@ -125,12 +125,12 @@ export interface VariableMultiHitResult {
   expectedDmg: number
 }
 
-/** 標準: 2〜5回ランダム（P(2)=1/3, P(3)=1/3, P(4)=1/6, P(5)=1/6） */
+/** 標準: 2〜5回ランダム（P(2)=7/20, P(3)=7/20, P(4)=3/20, P(5)=3/20） */
 export const VARIABLE_MULTI_HIT_DIST: { hits: number; prob: number }[] = [
-  { hits: 2, prob: 1 / 3 },
-  { hits: 3, prob: 1 / 3 },
-  { hits: 4, prob: 1 / 6 },
-  { hits: 5, prob: 1 / 6 },
+  { hits: 2, prob: 7 / 20 },
+  { hits: 3, prob: 7 / 20 },
+  { hits: 4, prob: 3 / 20 },
+  { hits: 5, prob: 3 / 20 },
 ]
 
 /** スキルリンク: 確定5発 */
@@ -156,6 +156,11 @@ export function getVariableMultiHitDist(
   if (attackerAbility === 'スキルリンク') return VARIABLE_MULTI_HIT_DIST_SKILL_LINK
   if (attackerItem === 'いかさまダイス') return VARIABLE_MULTI_HIT_DIST_LOADED_DICE
   return VARIABLE_MULTI_HIT_DIST
+}
+
+/** 等確率のダメージ乱数の平均値。 */
+export function meanRoll(rolls: number[]): number {
+  return rolls.reduce((sum, roll) => sum + roll, 0) / rolls.length
 }
 
 export function calcVariableMultiHitKo(
@@ -192,7 +197,7 @@ export function calcVariableMultiHitKo(
   const minDmg = sumOverHits(minHits, r => r[0])
   const maxDmg = sumOverHits(maxHits, r => r[r.length - 1])
   const expectedDmg = dist.reduce(
-    (sum, { hits, prob }) => sum + sumOverHits(hits, r => (r[0] + r[r.length - 1]) / 2) * prob,
+    (sum, { hits, prob }) => sum + sumOverHits(hits, r => meanRoll(r)) * prob,
     0,
   )
 
@@ -445,8 +450,8 @@ export function calcVariableMultiHitKoWithCrit(
   function avgPerHit(hitNum: number): number {
     const r = getHitRolls(rolls, rawRolls, hitNum)
     const cr = getHitRolls(critRolls, rawCritRolls, hitNum)
-    const avgNormal = (r[0] + r[r.length - 1]) / 2
-    const avgCrit = (cr[0] + cr[cr.length - 1]) / 2
+    const avgNormal = meanRoll(r)
+    const avgCrit = meanRoll(cr)
     return critChance * avgCrit + (1 - critChance) * avgNormal
   }
 

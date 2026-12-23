@@ -69,15 +69,15 @@ describe('buildAttackPayload', () => {
     const firstDist = collapseMultiHitDist(expanded.normal[0].hits, expanded.normal[0].hitCountDist)
     const secondDist = collapseMultiHitDist(expanded.normal[1].hits, expanded.normal[1].hitCountDist)
 
-    expect(firstDist.get(35)).toBeCloseTo(1 / 3, 6)
-    expect(firstDist.get(65)).toBeCloseTo(1 / 6, 6)
+    expect(firstDist.get(35)).toBeCloseTo(7 / 20, 6)
+    expect(firstDist.get(65)).toBeCloseTo(3 / 20, 6)
     const firstExpected = [...firstDist].reduce(
       (sum, [damage, probability]) => sum + damage * probability,
       0,
     )
-    expect(firstExpected).toBeCloseTo(140 / 3, 6)
-    expect(secondDist.get(20)).toBeCloseTo(1 / 3, 6)
-    expect(secondDist.get(50)).toBeCloseTo(1 / 6, 6)
+    expect(firstExpected).toBeCloseTo(46, 6)
+    expect(secondDist.get(20)).toBeCloseTo(7 / 20, 6)
+    expect(secondDist.get(50)).toBeCloseTo(3 / 20, 6)
   })
 })
 
