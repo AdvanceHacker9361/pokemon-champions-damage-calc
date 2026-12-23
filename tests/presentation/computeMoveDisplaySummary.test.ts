@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { computeMoveDisplaySummary } from '@/presentation/hooks/computeMoveDisplaySummary'
 import { calcKoProbability, VARIABLE_MULTI_HIT_DIST } from '@/domain/calculators/KoProbabilityCalc'
 import { calcRollPercent, type DamageResult } from '@/domain/models/DamageResult'
+import { MoveRepository } from '@/data/repositories/MoveRepository'
 import type { MultiHitData } from '@/domain/models/Move'
 
 /** 16乱数の合成 DamageResult を作る */
@@ -179,7 +180,7 @@ describe('computeMoveDisplaySummary', () => {
     expect(summary.koResult).toEqual({ type: 'no-ko' })
   })
 
-  it('(e-2) 変動連続技でばけのかわ非発動なら加重サマリを使わない', () => {
+  it('(e-2) 変動連続技でばけのかわ非発動なら1発幅と加重KOを表示', () => {
     const rolls = Array(16).fill(10)
     const multiHit: MultiHitData = { type: 'variable' }
     const result = makeResult(rolls, 200)
@@ -191,7 +192,7 @@ describe('computeMoveDisplaySummary', () => {
       variableMultiHitDist: VARIABLE_MULTI_HIT_DIST,
     })
 
-    expect(summary.variableSummary).toBeNull()
+    expect(summary.variableSummary).not.toBeNull()
     expect(summary.min).toBe(10)
     expect(summary.max).toBe(10)
     expect(summary.koResult).toEqual(result.koResult)
@@ -216,5 +217,38 @@ describe('computeMoveDisplaySummary', () => {
     )
     expect(summary.min).toBe(20 + 40 * 2)
     expect(summary.max).toBe(35 + 55 * 2)
+  })
+})
+
+describe('変動連続技の共通表示', () => {
+  it.each(MoveRepository.getAll().filter(m => m.multiHit?.type === 'variable').map(m => m.name))(
+    '%s は1発の範囲と1使用の加重KOを表示する', (name) => {
+      const summary = computeMoveDisplaySummary({
+        result: makeResult(Array(16).fill(40), 150),
+        multiHit: MoveRepository.findByName(name)!.multiHit,
+        isParentalBond: false,
+        isDisguiseIntact: false,
+        variableMultiHitDist: VARIABLE_MULTI_HIT_DIST,
+      })
+      expect([summary.min, summary.max]).toEqual([40, 40])
+      expect(summary.koResult).toEqual({ type: 'chance', hits: 1, probability: 0.3 })
+    },
+  )
+
+  it.each([
+    { name: 'ばけのかわ', first: 40, raw: 40, disguise: true, byHit: undefined, ko: 0.15 },
+    { name: 'マルチスケイル', first: 20, raw: 40, disguise: false, byHit: undefined, ko: 0.15 },
+    { name: 'くだけるよろい', first: 20, raw: 40, disguise: false, byHit: [60, 80, 100], ko: 0.3 },
+    { name: 'じきゅうりょく', first: 60, raw: 40, disguise: false, byHit: [30, 20, 10], ko: 0.3 },
+  ])('$name のヒット別ダメージを加重する', ({ first, raw, disguise, byHit, ko }) => {
+    const result = (damage: number) => makeResult(Array(16).fill(damage), 150)
+    const summary = computeMoveDisplaySummary({
+      result: result(first), rawResult: result(raw),
+      weakArmorVariableRawResults: byHit?.map(result),
+      multiHit: { type: 'variable' },
+      isParentalBond: false, isDisguiseIntact: disguise,
+      variableMultiHitDist: VARIABLE_MULTI_HIT_DIST,
+    })
+    expect(summary.variableSummary!.totalKoProb).toBeCloseTo(ko, 12)
   })
 })

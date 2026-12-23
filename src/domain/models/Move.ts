@@ -3,7 +3,7 @@ import type { TypeName, MoveCategory, StatKey } from '@/domain/models/Pokemon'
 /**
  * 連続技の回数データ
  * - fixed: 常に count 回ヒット（ダブルキック=2、すいりゅうれんだ=3 等）
- * - variable: 2〜5回ランダム（P(2)=1/3, P(3)=1/3, P(4)=1/6, P(5)=1/6）
+ * - variable: 2〜5回ランダム（P(2)=7/20, P(3)=7/20, P(4)=3/20, P(5)=3/20）
  */
 export type MultiHitData =
   | { type: 'fixed'; count: number }

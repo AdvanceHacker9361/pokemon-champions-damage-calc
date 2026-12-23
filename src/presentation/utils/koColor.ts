@@ -85,7 +85,11 @@ export function resolveKoVisual(input: KoVisualInput): KoVisual {
 }
 
 /** KO 判定の日本語ラベル（確定N発 / 乱数N発 (XX.X%) / 倒せない） */
-export function koLabelText(koResult: KoResult): string {
+export function koLabelText(koResult: KoResult, isVariableMultiHit = false): string {
+  if (isVariableMultiHit) {
+    if (koResult.type === 'guaranteed') return '確定KO'
+    if (koResult.type === 'chance') return `加重KO ${(koResult.probability * 100).toFixed(1)}%`
+  }
   if (koResult.type === 'guaranteed') return `確定${koResult.hits}発`
   if (koResult.type === 'chance') {
     return `乱数${koResult.hits}発 (${(koResult.probability * 100).toFixed(1)}%)`

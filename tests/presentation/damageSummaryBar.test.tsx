@@ -99,6 +99,15 @@ describe('MobileQuickSummaryBar', () => {
     expect(screen.queryByRole('button', { name: '進行へ↓' })).toBeNull()
   })
 
+  it('変動連続技は1発の幅と加重KOを表示する', () => {
+    useResultStore.setState({
+      results: [{ slotIndex: 0, moveName: 'スケイルショット', result: makeResult(50), critResult: makeResult(75) }],
+    })
+    render(<MobileQuickSummaryBar onSwap={() => {}} />)
+    expect(screen.getByText('50〜50')).toBeInTheDocument()
+    expect(screen.getByText('加重KO 30.0%')).toBeInTheDocument()
+  })
+
   it('加算あり: 累積(N件) + [進行へ↓]', () => {
     useProgressionStore.getState().addAttack(attackPayload('げきりん', 60))
     render(<MobileQuickSummaryBar onSwap={() => {}} />)

@@ -3,7 +3,7 @@
 ## プロジェクト概要
 
 ポケモンチャンピオンズ向けダメージ計算機（React + TypeScript + Vite）。  
-GitHub Pages でホスティング、PWA 対応。現在バージョン: **5.0.0**
+GitHub Pages でホスティング、PWA 対応。現在バージョン: **5.0.1**
 
 - 本番 URL: `https://advancehacker9361.github.io/pokemon-champions-damage-calc/`
 - リポジトリ: `advancehacker9361/pokemon-champions-damage-calc`
@@ -214,7 +214,7 @@ src/
 - 命中率 × 急所率加重平均: `hitRate × (critRate × avgCrit + (1−critRate) × avgNormal)`
 - 命中 < 100% の場合: 「XX%命中」を右側に表示
 - 高急所技の場合: 「急所1/8」バッジ（黄色）を表示
-- 変動連続技パネル（VariableMultiHitPanel）の期待ダメ・KO確率にも命中率を反映
+- 変動連続技パネル（VariableMultiHitPanel）の期待ダメに命中率を反映。KO確率は命中時（V5.0.1）
 
 ### V2.6: 加算パネルのHPバー統合 + ダメージ分布ヒストグラム
 
@@ -390,7 +390,7 @@ src/
   - `VARIABLE_MULTI_HIT_DIST_SKILL_LINK`: 確定5発（確率1.0）
   - `VARIABLE_MULTI_HIT_DIST_LOADED_DICE`: 4発50% / 5発50%
 - `getVariableMultiHitDist(attackerAbility, attackerItem)` helper を追加
-  - スキルリンク → 確定5発分布、いかさまダイス → 4/5発分布、それ以外 → 通常2〜5発分布
+  - スキルリンク → 確定5発分布、いかさまダイス → 4/5発分布、それ以外 → 通常2〜5発分布（35%/35%/15%/15%、V5.0.1）
 - `calcVariableMultiHitKo` に `dist` パラメータを追加（デフォルト: 通常分布）
   - `minDmg/maxDmg` を分布の最小・最大ヒット数から動的に算出
 - `VariableMultiHitPanel` が `dist` prop を受け取り列数を動的に変更（1/2/4列）
@@ -801,6 +801,12 @@ src/
 
 #### テスト
 - `BattleSequenceCalc.test.ts` に3件追加（1D primitive `calcCombinedKoProbability` との一致 / `extractDefenderDamageDistribution` / `attackerHp` 指定痛み分け）
+
+### V5.0.1: 変動連続技の撃破率修正（2026-12-23）
+
+- 標準分布を 7/20, 7/20, 3/20, 3/20 に統一。保存済みの旧標準分布はセッション復元時に移行。
+- パネル・技行・ヘッダー・累積/進行の加重KOは命中時。期待ダメは全乱数平均×命中率（急所は各発で混合）。
+- 技行はばけのかわ非発動時に1発分の範囲と1使用の加重KOを表示。詳細は `debug.md`。
 
 ### V5.0.0: 残課題解消・UX/UI 大規模リデザイン・全5層リファクタリング（2026-12-19）
 

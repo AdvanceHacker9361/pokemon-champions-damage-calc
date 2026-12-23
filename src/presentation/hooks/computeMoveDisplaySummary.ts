@@ -51,7 +51,7 @@ export interface MoveDisplaySummary {
   displayRolls: number[]
   /** ばけのかわ発動時の固定ダメ（floor(defenderMaxHp / 8)）。非発動時は 0 */
   disguiseFlatDmg: number
-  /** 変動連続技 × ばけのかわ のヒット数加重サマリ（該当しない場合は null） */
+  /** 変動連続技のヒット数加重サマリ（該当しない場合は null） */
   variableSummary: VariableMultiHitResult | null
   /** 変動連続技パネル用: 1発目のロール（ばけのかわ時は固定ダメ） */
   variableFirstRolls: number[]
@@ -99,15 +99,15 @@ export function computeMoveDisplaySummary(
   const variableRawRolls: number[] | number[][] = weakArmorVariableRawRollsByHit?.length
     ? [rawRolls, ...weakArmorVariableRawRollsByHit]
     : rawRolls
-  const variableSummary = isVariableMultiHit && isDisguiseIntact
+  const variableSummary = isVariableMultiHit
     ? calcVariableMultiHitKo(
         variableFirstRolls, defenderMaxHp, variableMultiHitDist, variableRawRolls,
       )
     : null
 
   const displayRolls = effectiveRolls.map(r => r + disguiseFlatDmg)
-  const min = variableSummary?.minDmg ?? displayRolls[0]
-  const max = variableSummary?.maxDmg ?? displayRolls[displayRolls.length - 1]
+  const min = isDisguiseIntact && variableSummary ? variableSummary.minDmg : displayRolls[0]
+  const max = isDisguiseIntact && variableSummary ? variableSummary.maxDmg : displayRolls[displayRolls.length - 1]
 
   let koResult: KoResult
   if (variableSummary) {

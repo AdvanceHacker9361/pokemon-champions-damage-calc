@@ -45,7 +45,6 @@ export function VariableMultiHitPanel({
     effectiveRawRolls, effectiveRawCritRolls,
   )
   const expectedDmgCrit = resCrit.expectedDmg * hitRate
-  const koCritWithAcc = resCrit.totalKoProb * hitRate
 
   const gridCols = dist.length === 1 ? 'grid-cols-1'
     : dist.length === 2 ? 'grid-cols-2'
@@ -95,32 +94,32 @@ export function VariableMultiHitPanel({
       </div>
       <div className="bg-surface-2 rounded px-2 py-1.5 flex items-center justify-between">
         <div className="text-xs text-fg-muted">
-          期待KO確率（加重平均）
+          期待KO確率（加重平均・命中時）
           <span className="ml-2 text-fg-subtle text-[11px]">
             期待ダメ: {expectedWithAcc.toFixed(1)}
             {hitRate < 1 && <span className="ml-1 text-fg-muted">({Math.round(hitRate * 100)}%命中込)</span>}
           </span>
         </div>
-        <span className={`text-sm font-bold ${multiHitKoColor(res.totalKoProb * hitRate)}`}>
-          {res.totalKoProb * hitRate >= 1 ? '確定KO'
-            : res.totalKoProb * hitRate <= 0 ? '倒せない'
-            : `${(res.totalKoProb * hitRate * 100).toFixed(1)}%`}
+        <span className={`text-sm font-bold ${multiHitKoColor(res.totalKoProb)}`}>
+          {res.totalKoProb >= 1 ? '確定KO'
+            : res.totalKoProb <= 0 ? '倒せない'
+            : `${(res.totalKoProb * 100).toFixed(1)}%`}
         </span>
       </div>
       {critChance > 0 && critChance < 1 && (
         <div className="bg-surface-2 border border-edge rounded px-2 py-1.5 flex items-center justify-between">
           <div className="text-xs text-warning">
-            期待KO確率（急所込み）
+            期待KO確率（急所込み・命中時）
             <span className="ml-2 text-fg-subtle text-[11px]">
               急所率: {(critChance * 100).toFixed(1)}%
               <span className="ml-1">期待ダメ: {expectedDmgCrit.toFixed(1)}</span>
               {hitRate < 1 && <span className="ml-1 text-fg-muted">({Math.round(hitRate * 100)}%命中込)</span>}
             </span>
           </div>
-          <span className={`text-sm font-bold ${multiHitKoColor(koCritWithAcc)}`}>
-            {koCritWithAcc >= 1 ? '確定KO'
-              : koCritWithAcc <= 0 ? '倒せない'
-              : `${(koCritWithAcc * 100).toFixed(1)}%`}
+          <span className={`text-sm font-bold ${multiHitKoColor(resCrit.totalKoProb)}`}>
+            {resCrit.totalKoProb >= 1 ? '確定KO'
+              : resCrit.totalKoProb <= 0 ? '倒せない'
+              : `${(resCrit.totalKoProb * 100).toFixed(1)}%`}
           </span>
         </div>
       )}

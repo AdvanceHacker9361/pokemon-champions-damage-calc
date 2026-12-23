@@ -1,7 +1,7 @@
 # Pokemon Champions Damage Calc — Compressed Context Memory
 
 ## Meta
-repo=`advancehacker9361/pokemon-champions-damage-calc` | branch=`feat/v5.0.0` | ver=5.0.0 | lang=React18+TS+Vite6+Zustand5+TailwindCSS | PWA=vite-plugin-pwa | test=vitest(76files,1638pass) | deploy=GH-Pages(Actions) | url=`https://advancehacker9361.github.io/pokemon-champions-damage-calc/`
+repo=`advancehacker9361/pokemon-champions-damage-calc` | branch=`fix/v5.0.1` | ver=5.0.1 | lang=React18+TS+Vite6+Zustand5+TailwindCSS | PWA=vite-plugin-pwa | test=vitest(77files,1660pass) | deploy=GH-Pages(Actions) | url=`https://advancehacker9361.github.io/pokemon-champions-damage-calc/`
 
 ## Arch: Clean 5層 w/ path aliases @/{domain,application,data,presentation,infrastructure}
 ```
@@ -178,6 +178,7 @@ findById,search(query,limit),**getMegaByKey(key)**,getMegaByBaseId(id),**getMega
 - **v4.0.0**: レギュレーションM-D整合・4段階4096連結補正・@smogon/calc 542件クロスチェック・みがわり/常時効果・きずなへんげゲッコウガ
 - **v4.0.1**: 日本語内部データの公式和名突合
 - **v4.1.0**: はねやすめ・もえつきる・でんこうそうげきによるタイプ消失
+- **v5.0.1**: 変動連続技35/35/15/15、命中時の加重KO統一、全乱数平均の期待ダメ、旧標準分布の復元移行
 - **v5.0.0**: Phase1(被ダメ側ドレイン/反動・固定連続技ターン境界・タイプ強化アイテムJSON移行・GH Actions Node24対応) / Phase2(ダメージ進行周り中心のUX/UI大規模リデザイン・WCAG AA対応) / Phase3(全5層大規模リファクタリング・ESLint層境界強制・警告ゼロ)
 
 ## 削除済ファイル (v3.12)
@@ -192,9 +193,9 @@ findById,search(query,limit),**getMegaByKey(key)**,getMegaByBaseId(id),**getMega
 - 累積で「2番目以降エントリで初半減実発動」未対応(マルチスケイル既存制限と同様)
 - 解決済み(v5.0.0): タイプ強化アイテムのJSON移行(`items.json`→`itemTypeBoost.ts`)、被ダメ側ドレイン/反動、固定連続技のターン境界進行、GH Actions Node 24対応
 
-## Tests: 1,638 pass (76 files)
-`@smogon/calc` 542件・`pkdx` 10件を含む全76ファイル・1,638件合格
+## Tests: 1,660 pass (77 files)
+`@smogon/calc` 542件・`pkdx` 10件を含む全77ファイル・1,660件合格
 
 ## Git状態
-branch `feat/v5.0.0` (v5.0.0 Phase 1〜4 完了) | typecheck✓ | lint✓(エラー0・警告0) | 76files/1638tests✓ | build✓(警告0)
+branch `fix/v5.0.1` (修正済み・未コミット) | typecheck✓ | lint✓(エラー0・警告0) | 77files/1660tests✓ | build✓(警告0)
 docs: `plan.md`, `CHANGELOG.md`, `CLAUDE.md`, `context-memory.md`, `docs/v5.0.0-ux-ui-design.md`, `docs/v5.0.0-refactoring-plan.md`
