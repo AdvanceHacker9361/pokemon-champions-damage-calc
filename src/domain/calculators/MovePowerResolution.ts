@@ -1,6 +1,6 @@
 import type { SpecialMoveTag } from '@/domain/models/Move'
-import type { ComputedStats, StatusCondition, TerrainField, Weather } from '@/domain/models/Pokemon'
-import { resolveSpecialMove } from '@/domain/calculators/SpecialMoveCalc'
+import type { Weather } from '@/domain/models/Pokemon'
+import { resolveSpecialMove, type PowerConditions } from '@/domain/calculators/SpecialMoveCalc'
 import { isTerrainPulseActive, resolveEffectiveWeather } from '@/domain/calculators/MoveResolution'
 
 /**
@@ -12,23 +12,11 @@ export interface BasePowerMove {
   special?: SpecialMoveTag | null
 }
 
-export interface BasePowerContext {
+export interface BasePowerContext extends PowerConditions {
   move: BasePowerMove
-  /** ランク補正適用済みの攻撃側実数値 */
-  attackerStats: ComputedStats
-  /** ランク補正適用済みの防御側実数値 */
-  defenderStats: ComputedStats
-  attackerWeight?: number
-  defenderWeight?: number
-  attackerStatus?: StatusCondition
-  /** アシストパワー等で参照する攻撃側のランク補正（実数値ではなく段階） */
-  attackerRankModifiers?: Record<string, number>
   weather: Weather
-  /** だいちのはどう等、フィールドで威力が変わる技の判定に使う */
-  terrain?: TerrainField
   /** 使用者が接地しているか（省略時は接地扱い） */
   attackerGrounded?: boolean
-  attackerAbility?: string
 }
 
 /**
@@ -46,14 +34,9 @@ export function resolveBasePower(ctx: BasePowerContext): number {
 
   if (move.special) {
     const result = resolveSpecialMove({
+      ...ctx,
       tag: move.special,
-      attackerStats: ctx.attackerStats,
-      defenderStats: ctx.defenderStats,
-      attackerWeight: ctx.attackerWeight,
-      defenderWeight: ctx.defenderWeight,
-      attackerStatus: ctx.attackerStatus,
       originalPower: move.power ?? 0,
-      attackerRankModifiers: ctx.attackerRankModifiers,
     })
     if (result.effectivePower !== undefined) return result.effectivePower
   }

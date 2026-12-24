@@ -38,7 +38,7 @@ const VALID_PP = new Set([8, 12, 16, 20])
 const VALID_CATEGORIES = new Set(['物理', '特殊', '変化'])
 
 const VALID_SPECIAL_TAGS = new Set([
-  null, 'foul-play', 'body-press', 'photon-geyser', 'psyshock', 'gyro-ball',
+  null, 'foul-play', 'body-press', 'photon-geyser', 'psyshock', 'gyro-ball', 'electro-ball',
   'grass-knot', 'low-kick', 'hex', 'facade', 'stealth-rock',
   'freeze-dry', 'weather-ball', 'stored-power', 'reversal',
   'heavy-slam', 'grav-apple', 'terrain-pulse', 'flying-press', 'shell-side-arm',

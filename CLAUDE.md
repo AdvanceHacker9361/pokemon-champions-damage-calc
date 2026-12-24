@@ -3,7 +3,7 @@
 ## プロジェクト概要
 
 ポケモンチャンピオンズ向けダメージ計算機（React + TypeScript + Vite）。  
-GitHub Pages でホスティング、PWA 対応。現在バージョン: **5.0.1**
+GitHub Pages でホスティング、PWA 対応。現在バージョン: **5.0.2**
 
 - 本番 URL: `https://advancehacker9361.github.io/pokemon-champions-damage-calc/`
 - リポジトリ: `advancehacker9361/pokemon-champions-damage-calc`
@@ -802,6 +802,12 @@ src/
 #### テスト
 - `BattleSequenceCalc.test.ts` に3件追加（1D primitive `calcCombinedKoProbability` との一致 / `extractDefenderDamageDistribution` / `attackerHp` 指定痛み分け）
 
+### V5.0.2: すばやさ・体重依存技の威力修正（2026-12-24）
+
+- エレキボールは `electro-ball`、ヒートスタンプは `heavy-slam`。ジャイロボールは比率計算の切り捨て後に1を加え、上限150。
+- `SpecialMoveCalc.ts` の実効すばやさ・体重を計算と技スロットの説明で共有。防御側の技は使用者を attacker として両者の状態を入れ替える。
+- `damage/paradox.ts` にこだいかっせい・クォークチャージの共通判定を分離。すばやさには場の天候を使う。対象外の仕様は `debug.md` 参照。
+
 ### V5.0.1: 変動連続技の撃破率修正（2026-12-23）
 
 - 標準分布を 7/20, 7/20, 3/20, 3/20 に統一。保存済みの旧標準分布はセッション復元時に移行。
@@ -866,9 +872,9 @@ src/
 - **フィールド補正は威力段階へ移動**（旧 `applyFieldModifier` は廃止。V3.1.5 で「乱数前の damage_base に適用」とした記述は過去のもの）。Showdown と @smogon/calc の両方が `onBasePower` 5325/4096 で一致するため。`pkdxCrossCheck.test.ts` のエレキフィールドの期待値は 51..60 → 50..59 に更新（威力 `pokeRound(50×5325/4096)=65`、基礎 `⌊⌊22×65×200/100⌋/50⌋+2=59`）。pkdx とは既知の差分
 - **かたやぶり系**（`isMoldBreaker`）の貫通対象を Showdown の breakable に合わせて拡大: マルチスケイル・フィルター・ハードロック・もふもふ・あついしぼう・たいねつ・すいほう・かんそうはだ・ふしぎなうろこ（ファントムガード は貫通されない）。ふゆう の受け手はフィールド軽減でも接地扱い
 - **修正されたバグ**: もふもふ の接触半減を「防御 ×0.5」で実装しておりダメージが 2 倍になっていた／テクニシャンを素の `move.power` で判定していた／メトロノーム（持ち物）を威力に掛けていた
-- **クロスチェック** `tests/domain/smogonCrossCheck.test.ts`: `@smogon/calc`（devDependency。本番バンドルには入らない）と 181 特徴 × 最大 3 配分 = 542 ケースで 16 ロール完全一致。SP → 努力値は「SP 0 → 0、SP ≥ 1 → 8·SP − 4（Lv50・個体値 31）」で実数値一致を先に確認。技データ（分類・タイプ・フラグ・追加効果・反動）が食い違う技はハーネスが失敗させる。**新しい補正を足すときはこのテストの表に 1 行追加する**
+- **クロスチェック** `tests/domain/smogonCrossCheck.test.ts`: `@smogon/calc`（devDependency。本番バンドルには入らない）と 571 ケースで 16 ロール完全一致。SP → 努力値は「SP 0 → 0、SP ≥ 1 → 8·SP − 4（Lv50・個体値 31）」で実数値一致を先に確認。技データ（分類・タイプ・フラグ・追加効果・反動）が食い違う技はハーネスが失敗させる。**新しい補正を足すときはこのテストの表に 1 行追加する**
   - 比較対象外（ファイル末尾にコメント）: どくぼうそう ×2・まもる貫通（Champions 固有）、きょけんとつげき、パラドックス特性の防御側（@smogon/calc 5324 / Showdown 5325。エンジンは 5325）、フィールド無しの だいちのはどう＋スキン、とびひざげり＋すてみ・ドラゴンクロー＋きれあじ（技データの差）
-- **残る差分**: きょけんとつげき ×2 は Showdown では最終補正の連結内（いのちのたま 等と同時だと 1 ずれうる）／ジャイロボールの威力式／同一段階に 3 つ以上の補正があるときの連結順は @smogon/calc 順（Showdown の優先度順と理論上 ±1）／連続技・おやこあい等は `calculateDamage` 経由で追従するが @smogon/calc との直接比較は単発技のみ
+- **残る差分**: きょけんとつげき ×2 は Showdown では最終補正の連結内（いのちのたま 等と同時だと 1 ずれうる）／同一段階に 3 つ以上の補正があるときの連結順は @smogon/calc 順（Showdown の優先度順と理論上 ±1）／連続技・おやこあい等は `calculateDamage` 経由で追従するが @smogon/calc との直接比較は単発技のみ
 
 ### V4.0.0: レギュレーション M-D 対応（2026-12-02）
 
@@ -1440,7 +1446,7 @@ type ProgressionEvent =
 | `src/presentation/hooks/useEffectivePassiveEffects.ts` | 手動常時効果と自動導出効果を合成するフック。`useEffectivePassiveEffects` / `impliedPassivesFromStores`（V3.19.2） |
 | `src/presentation/components/results/passiveCatalogUtils.ts` | 常時効果カタログ用の定数・ヘルパー。`TIMING_BADGE` / `resolveForSide` / `passiveToManualEvent`（「即時」挿入 V3.19.3） |
 | `src/presentation/store/resolveDerivedFields.ts` | 種族値・タイプ・体重・メガ形態をリポジトリから再解決。`resolveDerivedFields` / `refreshDerivedFields`（保存タブ復元時 V3.19.4） |
-| `src/domain/calculators/MovePowerResolution.ts` | 技の基本威力を解決する唯一の実装（体重依存・ジャイロボール・つけあがる等）。`resolveBasePower`（V3.18.2） |
+| `src/domain/calculators/MovePowerResolution.ts` | 技の基本威力を解決する唯一の実装（体重依存・エレキボール・ジャイロボール・つけあがる等）。`resolveBasePower`（V3.18.2） |
 | `src/presentation/components/moves/movePowerLabel.ts` | 技チップの威力ラベル文字列（「威力可変」等）を生成。`getPowerLabel` |
 | `src/presentation/hooks/computeMoveDisplaySummary.ts` | 結果行用のダメージ範囲・KO表示サマリを純関数で算出（ばけのかわ・おやこあい・連続技補正込み）。結果行とサマリーヘッダーで共有 |
 | `src/presentation/hooks/expandAttackEvent.ts` | 攻撃イベントを SeqEvent 列へ展開（usages・マルチスケイル・急所混合）。`expandAttackEvent` / `needsCritPass`。累積/シーケンス両フックで共有（V3.17.2） |
@@ -1484,7 +1490,7 @@ type ProgressionEvent =
 | `src/presentation/components/results/AccumHistogram.tsx` | 累積ダメージ分布ヒストグラム（整数 bin 化で離散分布対応） |
 | `src/application/usecases/FindOptimalSpUseCase.ts` | 耐久調整ロジック（二分探索 + 全組み合わせ列挙） |
 | `src/infrastructure/version.ts` | `__APP_VERSION__`（Vite が package.json から注入） |
-| `src/domain/calculators/SpecialMoveCalc.ts` | 特殊技の威力解決（体重依存・ジャイロボール・ヘビーボンバー等） |
+| `src/domain/calculators/SpecialMoveCalc.ts` | 特殊技の威力解決（体重依存・エレキボール・ジャイロボール・ヘビーボンバー等） |
 | `src/data/json/pokemon-mega.json` | メガポケモンデータ（`weight` フィールド含む全 91 件。Z形態は basePokemonId を共有） |
 | `src/domain/calculators/ShellSideArm.ts` | シェルアームズの物理/特殊解決（`resolveShellSideArmCategory` / `resolveShellSideArm`）。ユースケース層 `prepareMoveForCalculation` から 1 回だけ呼ぶ（V4.0.0） |
 | `src/domain/calculators/TypeLoss.ts` | 技によるタイプ消失（はねやすめ・もえつきる・でんこうそうげき）の実効タイプ解決。`applyTypeLoss` / `TYPE_LOSS_MOVES`（V4.1.0） |
@@ -1494,7 +1500,7 @@ type ProgressionEvent =
 | `src/presentation/components/results/AutoEffectGhostRow.tsx` / `QuickAddBar.tsx` / `RowActionMenu.tsx` | 統合ゴースト行・クイック追加バー・行アクションメニュー（V5.0.0） |
 | `docs/v5.0.0-ux-ui-design.md` / `docs/v5.0.0-refactoring-plan.md` | V5.0.0 の UX/UI 設計書および全5層リファクタリング設計・監査記録 |
 | `scripts/check-regulation-roster.mjs` | 新レギュレーションの名簿と Showdown データから未収録ポケモン/メガ/持ち物/技と習得技の収録漏れを洗い出す（V4.0.0） |
-| `tests/domain/smogonCrossCheck.test.ts` | `@smogon/calc`（Gen 9）との 16 ロール突合（542 ケース）。補正の段階・連結・丸めの回帰防止 |
+| `tests/domain/smogonCrossCheck.test.ts` | `@smogon/calc`（Gen 9）との 16 ロール突合（571 ケース＋件数確認1件）。補正の段階・連結・丸めの回帰防止 |
 | `tests/domain/pkdxCrossCheck.test.ts` | pkdx v0.4.12 の damage engine との挙動一致テスト |
 
 ---

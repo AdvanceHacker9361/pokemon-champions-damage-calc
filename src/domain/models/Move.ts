@@ -16,7 +16,8 @@ export type SpecialMoveTag =
   | 'body-press'    // ボディプレス: 自分のBで攻撃
   | 'photon-geyser' // フォトンゲイザー: max(A,C)で判定
   | 'psyshock'      // サイコショック/サイコブレイク: 特殊技だが相手のBで計算
-  | 'gyro-ball'     // ジャイロボール: 威力 = min(150, floor(25 * defSpe / atkSpe))
+  | 'electro-ball'  // エレキボール: 自分/相手の実効すばやさ比
+  | 'gyro-ball'     // ジャイロボール: 威力 = min(150, floor(25 * defSpe / atkSpe) + 1)
   | 'grass-knot'    // くさむすび/けたぐり: 体重依存威力
   | 'low-kick'
   | 'facade'        // からげんき: 状態異常時威力140
@@ -25,7 +26,7 @@ export type SpecialMoveTag =
   | 'weather-ball'  // ウェザーボール: 天候でタイプと威力が変化
   | 'stored-power'  // アシストパワー: ランク上昇分で威力増加
   | 'reversal'      // きしかいせい: HPが少ないほど威力増加
-  | 'heavy-slam'    // ヘビーボンバー: 攻撃側/防御側の体重比で威力変化
+  | 'heavy-slam'    // ヘビーボンバー・ヒートスタンプ: 攻撃側/防御側の体重比で威力変化
   | 'grav-apple'    // Gのちから: じゅうりょく中は威力1.5倍
   | 'terrain-pulse' // だいちのはどう: フィールド中（接地時）はタイプがフィールド依存で威力2倍
   | 'flying-press'  // フライングプレス: かくとう技だが相性は かくとう×ひこう の積

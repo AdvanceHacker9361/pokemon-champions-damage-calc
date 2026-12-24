@@ -557,6 +557,16 @@ const MISC_FEATURES: Feature[] = [
   { label: 'イカサマ', move: 'イカサマ' },
   { label: 'サイコショック', move: 'サイコショック' },
   { label: 'アシストパワー', move: 'アシストパワー', attacker: { ranks: { spa: 2, def: 1 } } },
+  { label: 'エレキボール（スカーフ対まひ）', move: 'エレキボール', attacker: { item: 'こだわりスカーフ' }, defender: { status: 'まひ' } },
+  { label: 'エレキボール（雨のすいすい）', move: 'エレキボール', attacker: { ability: 'すいすい' }, field: { weather: 'あめ' } },
+  { label: 'ジャイロボール（鉄球対スカーフ）', move: 'ジャイロボール', attacker: { item: 'くろいてっきゅう' }, defender: { item: 'こだわりスカーフ' } },
+  { label: 'ジャイロボール（まひ対はやあし）', move: 'ジャイロボール', attacker: { status: 'まひ' }, defender: { status: 'まひ', ability: 'はやあし' } },
+  { label: 'ヒートスタンプ（自分がヘヴィメタル）', move: 'ヒートスタンプ', attacker: { weight: 125, ability: 'ヘヴィメタル' }, defender: { weight: 50 } },
+  { label: 'ヒートスタンプ（相手がライトメタル）', move: 'ヒートスタンプ', attacker: { weight: 100 }, defender: { weight: 50.1, ability: 'ライトメタル' } },
+  { label: 'ヘビーボンバー（相手がヘヴィメタル）', move: 'ヘビーボンバー', attacker: { weight: 150 }, defender: { weight: 50, ability: 'ヘヴィメタル' } },
+  { label: 'けたぐり（相手がライトメタル）', move: 'けたぐり', defender: { weight: 150, ability: 'ライトメタル' } },
+  { label: 'くさむすび（相手がヘヴィメタル）', move: 'くさむすび', defender: { weight: 100, ability: 'ヘヴィメタル' } },
+  { label: 'くさむすび（かたやぶり）', move: 'くさむすび', attacker: { ability: 'かたやぶり' }, defender: { weight: 100, ability: 'ヘヴィメタル' } },
   { label: 'ヘビーボンバー（体重比 3 倍）', move: 'ヘビーボンバー', attacker: { weight: 150 }, defender: { weight: 50 } },
   { label: 'けたぐり（体重 100kg 境界）', move: 'けたぐり', defender: { weight: 100 } },
 ]
@@ -595,5 +605,4 @@ describe('@smogon/calc（Gen 9）とのクロスチェック: 16 ロール完全
  *   Showdown / @smogon/calc は対象外（noModifyType）
  * - とびひざげり等の失敗時反動技 × すてみ: リポジトリの技データに recoil フラグが無い（データ差）
  * - ドラゴンクロー × きれあじ: リポジトリは slice、@smogon/calc は非 slice（データ差。ミストフィールドのケースでのみ使用）
- * - ジャイロボール: エンジンは floor(25×相手S/自分S)、本編は +1（威力解決の差。MovePowerResolution.test.ts で現仕様をピン留め）
  */

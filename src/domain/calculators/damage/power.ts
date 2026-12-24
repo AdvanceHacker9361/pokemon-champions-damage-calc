@@ -13,17 +13,10 @@ import { resolveInputAttackerGrounded } from './matchup'
  */
 export function resolveInputBasePower(input: DamageCalcInput): number {
   return resolveBasePower({
-    move: input.move,
-    attackerStats: input.attackerStats,
-    defenderStats: input.defenderStats,
-    attackerWeight: input.attackerWeight,
-    defenderWeight: input.defenderWeight,
-    attackerStatus: input.attackerStatus,
-    attackerRankModifiers: input.attackerRankModifiers,
+    ...input,
     weather: input.field.weather,
     terrain: input.field.terrain,
     attackerGrounded: resolveInputAttackerGrounded(input),
-    attackerAbility: input.attackerAbility,
   })
 }
 
