@@ -37,6 +37,8 @@ export function getWeightPower(weight: number): number {
 export interface PowerConditions {
   attackerStats: ComputedStats
   defenderStats: ComputedStats
+  isAttackerTailwind?: boolean
+  isDefenderTailwind?: boolean
   attackerWeight?: number
   defenderWeight?: number
   attackerStatus?: StatusCondition
@@ -79,6 +81,11 @@ export function effectiveSpeed(ctx: PowerConditions, side: 'attacker' | 'defende
              resolveParadoxBoostStat(ctx[`${side}RawStats`] ?? stats) === 'spe') {
     mods.push(6144)
   }
+  if (side === 'attacker' ? ctx.attackerAbilityActivated : ctx.defenderAbilityActivated) {
+    if (ability === 'かるわざ') mods.push(8192)
+    if (ability === 'スロースタート') mods.push(2048)
+  }
+  if (side === 'attacker' ? ctx.isAttackerTailwind : ctx.isDefenderTailwind) mods.push(8192)
   if (item === 'こだわりスカーフ') mods.push(6144)
   if (item === 'くろいてっきゅう') mods.push(2048)
 

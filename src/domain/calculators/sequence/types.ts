@@ -1,3 +1,4 @@
+import type { DamageRule } from '../FixedDamage'
 /** ダメージ分布: 一様ロール配列、または事前計算済み (ダメージ→確率) Map */
 export type DmgDist = number[] | Map<number, number>
 
@@ -11,6 +12,8 @@ export type SeqEvent =
    */
   | {
       kind: 'attack'
+      damageRule?: DamageRule
+      receivedDamage?: number | null
       dmg: DmgDist
       drain?: number
       recoil?: number
@@ -18,6 +21,8 @@ export type SeqEvent =
       noTurnBoundary?: boolean
       /** 防御側のみがわりを無視して本体へ当たる（音技・すりぬけ・すじがねいり） */
       bypassSubstitute?: boolean
+      /** 反射元の最後の1発が本体へ与えたダメージを保存する */
+      trackDamage?: boolean
     }
   /**
    * 連続技（固定多段・段階威力・変動2〜5発・おやこあい）の1使用分。
@@ -40,6 +45,8 @@ export type SeqEvent =
       noTurnBoundary?: boolean
       /** 防御側のみがわりを無視して本体へ当たる（全ヒット共通） */
       bypassSubstitute?: boolean
+      /** 反射元の最後の1発が本体へ与えたダメージを保存する */
+      trackDamage?: boolean
     }
   /**
    * 攻撃側へのダメージ（防御側の反撃 = 被ダメ）。drain/recoil 指定時は実ダメに応じて防御側HPを増減。
@@ -47,6 +54,8 @@ export type SeqEvent =
    */
   | {
       kind: 'incoming'
+      damageRule?: DamageRule
+      receivedDamage?: number | null
       dmg: DmgDist
       /** 多段の場合は dmg の代わりに各ヒットを順に処理。反撃自体はターンを進めない。 */
       hits?: DmgDist[]
@@ -55,6 +64,8 @@ export type SeqEvent =
       recoil?: number
       drainBoosted?: boolean
       bypassSubstitute?: boolean
+      /** 反射元の最後の1発が本体へ与えたダメージを保存する */
+      trackDamage?: boolean
     }
   /**
    * みがわり（その側が使用）。最大HPの1/4（切り捨て）を失い、同じHPの身代わりを作る。
@@ -92,6 +103,7 @@ export type SeqEvent =
   | { kind: 'leechSeed'; direction: 'fromAttacker' | 'fromDefender'; amount: number }
 
 export interface SeqStepResult {
+  ruleDamage?: { min: number; max: number; failedProb: number }
   label: string
   /** このステップ完了時点の攻撃側HP周辺分布（両者生存マスのみ） */
   attackerHpDist: Map<number, number>

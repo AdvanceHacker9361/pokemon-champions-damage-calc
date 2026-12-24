@@ -5,6 +5,7 @@ import { useFieldStore } from '@/presentation/store/fieldStore'
 
 function resetField() {
   useFieldStore.setState({
+    isAttackerTailwind: false, isDefenderTailwind: false,
     weather: null, terrain: null, isReflect: false, isLightScreen: false,
     isAuroraVeil: false, isTrickRoom: false, isGravity: false,
   })
@@ -46,6 +47,20 @@ describe('FieldStateBar', () => {
     const s = useFieldStore.getState()
     expect([s.weather, s.terrain, s.isGravity, s.isTrickRoom, s.isReflect]).toEqual([null, null, false, false, false])
     expect(screen.getByText('指定なし')).toBeTruthy()
+  })
+
+  it('おいかぜは両側で独立し、一括で解除できる', () => {
+    render(<FieldStateBar />)
+    fireEvent.click(screen.getByRole('button', { name: /設定を開く/ }))
+    for (const name of ['おいかぜ（攻撃側）', 'おいかぜ（防御側）']) {
+      const toggle = screen.getByRole('button', { name })
+      expect(toggle.getAttribute('aria-pressed')).toBe('false')
+      fireEvent.click(toggle)
+      expect(toggle.getAttribute('aria-pressed')).toBe('true')
+    }
+    expect(screen.getByText(/その側のすばやさ2倍/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'すべて解除' }))
+    expect(useFieldStore.getState()).toMatchObject({ isAttackerTailwind: false, isDefenderTailwind: false })
   })
 
   it('何も有効でなければすべて解除は出ない', () => {

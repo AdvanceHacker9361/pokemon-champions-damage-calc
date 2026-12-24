@@ -89,7 +89,7 @@ export {
   type PassivePreset, type PassiveTab, type PassiveSubTab,
 } from './passive/presets'
 export {
-  isTurnStartKind, computeTurnRanges, countTurns,
+  isTurnStartKind, resolveReflectSources, computeTurnRanges, countTurns,
   type PinnedTiming, type TurnEventLike, type TurnRange,
 } from './passive/turns'
 

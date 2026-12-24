@@ -1,3 +1,4 @@
+import type { MoveInput, MoveInputs } from '@/domain/models/MoveInput'
 import type { BaseStats, StatKey, StatusCondition, TypeName } from '@/domain/models/Pokemon'
 import type { SpDistribution } from '@/domain/models/StatPoints'
 import type { MegaPokemonRecord } from '@/data/schemas/types'
@@ -30,6 +31,7 @@ export interface PokemonState {
   proteanStab: boolean
   moves: [string | null, string | null, string | null, string | null]
   /** 可変威力技のスロットごとの選択威力（null = 技デフォルト値を使用） */
+  moveInputs: MoveInputs
   movePowers: [number | null, number | null, number | null, number | null]
   /** そうだいしょう: 倒れた味方の数 0/1/2 */
   supremeOverlordBoost: 0 | 1 | 2
@@ -90,6 +92,7 @@ export interface PokemonActions {
   setProteanType: (type: TypeName | null) => void
   setProteanStab: (v: boolean) => void
   setMove: (slot: 0 | 1 | 2 | 3, moveName: string | null) => void
+  setMoveInput: (slot: 0 | 1 | 2 | 3, patch: Partial<MoveInput>) => void
   setMovePower: (slot: 0 | 1 | 2 | 3, power: number | null) => void
   setSupremeOverlordBoost: (v: 0 | 1 | 2) => void
   setFocusEnergyActive: (v: boolean) => void

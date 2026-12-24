@@ -1,6 +1,6 @@
 import { makeBerryRuntime, triggerBerry } from './berry'
 import { createCodec } from './codec'
-import type { RunSequenceOptions, SeqEvent, SeqStepSubstituteStats, SeqStepBerryStats } from './types'
+import type { SeqStepResult, RunSequenceOptions, SeqEvent, SeqStepSubstituteStats, SeqStepBerryStats } from './types'
 
 export function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v))
@@ -15,7 +15,7 @@ const newSubStats = (): SeqStepSubstituteStats => ({
 const newBerryStats = (): SeqStepBerryStats => ({ triggerProb: 0, healExpected: 0, rearmProb: 0, cudProb: 0 })
 
 export function newStepStats() {
-  return { subA: newSubStats(), subD: newSubStats(), stepA: newBerryStats(), stepD: newBerryStats() }
+  return { ruleDamage: undefined as SeqStepResult['ruleDamage'], subA: newSubStats(), subD: newSubStats(), stepA: newBerryStats(), stepD: newBerryStats() }
 }
 
 export function createBattleState(

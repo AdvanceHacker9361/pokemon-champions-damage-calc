@@ -1,3 +1,5 @@
+import { beatUpPowers, moveRule, type MoveOutcome } from '@/domain/calculators/FixedDamage'
+import type { MoveInput } from '@/domain/models/MoveInput'
 import { executeDamageCalculation, prepareMoveForCalculation, type PokemonBattleState } from './CalculateDamageUseCase'
 import type { DamageResult } from '@/domain/models/DamageResult'
 import { createTotalResult, prepareHitInputs } from './moveHitInputs'
@@ -11,11 +13,13 @@ type MoveSlots = readonly [string | null, string | null, string | null, string |
 type MovePowerSlots = readonly [number | null, number | null, number | null, number | null]
 
 export interface MoveSelectionState extends PokemonBattleState {
+  moveInputs?: readonly MoveInput[]
   moves: MoveSlots
   movePowers: MovePowerSlots
 }
 
 export interface CalculatedMoveResult {
+  outcome?: MoveOutcome
   slotIndex: number
   moveName: string
   result: DamageResult
@@ -33,6 +37,8 @@ export interface CalculatedMoveResult {
 }
 
 export interface CalculateMoveResultsInput {
+  attackerStartHp?: number | null
+  defenderStartHp?: number | null
   attacker: MoveSelectionState
   defender: PokemonBattleState
   field: BattleField
@@ -41,7 +47,7 @@ export interface CalculateMoveResultsInput {
 export function calculateMoveResults({
   attacker,
   defender,
-  field,
+  field, attackerStartHp, defenderStartHp,
 }: CalculateMoveResultsInput): CalculatedMoveResult[] {
   return attacker.moves
     .map<CalculatedMoveResult | null>((moveName, slotIdx) => {
@@ -50,6 +56,15 @@ export function calculateMoveResults({
       let move = MoveRepository.findByName(moveName)
       if (!move || move.category === '変化') return null
 
+      const moveInput = attacker.moveInputs?.[slotIdx]
+      if (moveRule(move)) {
+        const result = executeDamageCalculation({ attacker, defender, move, field, moveInput, attackerStartHp, defenderStartHp })
+        return { slotIndex: slotIdx, moveName, result, critResult: result, outcome: result.outcome }
+      }
+      if (move.special === 'beat-up') {
+        const powers = beatUpPowers(attacker.baseStats.atk, moveInput?.allyBaseAtks)
+        move = { ...move, multiHit: { type: 'escalating', powers } }
+      }
       const powerOverride = attacker.movePowers[slotIdx]
       if (powerOverride !== null && move.powerOptions?.includes(powerOverride)) {
         move = { ...move, power: powerOverride }
@@ -70,7 +85,7 @@ export function calculateMoveResults({
           attacker, defender, move, field,
         })
         const alwaysCrit = move.alwaysCrit === true
-        const identity = { slotIndex: slotIdx, moveName, shellSideArmPhysical }
+        const identity = { slotIndex: slotIdx, moveName, shellSideArmPhysical, outcome: { kind: 'damage' as const } }
 
         if (move.multiHit?.type === 'escalating') {
           const { powers } = move.multiHit
@@ -103,6 +118,7 @@ export function calculateMoveResults({
 
         return {
           ...identity,
+          outcome: result.outcome ?? (result.max === 0 ? { kind: 'noEffect' } : identity.outcome),
           result,
           critResult,
           weakArmorPerHitResults: fixed ? range(0, multi.count, alwaysCrit) : undefined,

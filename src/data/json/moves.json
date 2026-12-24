@@ -733,7 +733,7 @@
       "bite": false,
       "slice": false
     },
-    "special": null,
+    "special": "half-target-hp",
     "multiHit": null
   },
   {
@@ -816,7 +816,7 @@
       "bite": false,
       "slice": false
     },
-    "special": "reversal",
+    "special": "user-hp",
     "multiHit": null
   },
   {
@@ -1891,7 +1891,7 @@
       "bite": false,
       "slice": false
     },
-    "special": null,
+    "special": "reflect",
     "multiHit": null
   },
   {
@@ -2250,7 +2250,7 @@
       "bite": false,
       "slice": false
     },
-    "special": null,
+    "special": "hp-gap",
     "multiHit": null
   },
   {
@@ -4567,7 +4567,7 @@
       "bite": false,
       "slice": false
     },
-    "special": null,
+    "special": "ohko",
     "multiHit": null
   },
   {
@@ -5186,7 +5186,7 @@
       "bite": false,
       "slice": false
     },
-    "special": null,
+    "special": "ohko",
     "multiHit": null
   },
   {
@@ -5807,7 +5807,7 @@
       "bite": false,
       "slice": false
     },
-    "special": null,
+    "special": "fixed",
     "multiHit": null
   },
   {
@@ -6081,7 +6081,7 @@
       "bite": false,
       "slice": false
     },
-    "special": null,
+    "special": "ohko",
     "multiHit": null
   },
   {
@@ -7501,7 +7501,7 @@
       "bite": false,
       "slice": false
     },
-    "special": null,
+    "special": "fixed",
     "multiHit": null
   },
   {
@@ -7584,7 +7584,7 @@
       "bite": false,
       "slice": false
     },
-    "special": null,
+    "special": "fling",
     "multiHit": null
   },
   {
@@ -8379,7 +8379,7 @@
     "nameEn": "Spit Up",
     "type": "ノーマル",
     "category": "特殊",
-    "power": null,
+    "power": 100,
     "accuracy": 100,
     "pp": 12,
     "priority": 0,
@@ -8393,7 +8393,12 @@
       "slice": false
     },
     "special": null,
-    "multiHit": null
+    "multiHit": null,
+    "powerOptions": [
+      100,
+      200,
+      300
+    ]
   },
   {
     "name": "ばくおんぱ",
@@ -8456,7 +8461,7 @@
       "bite": false,
       "slice": false
     },
-    "special": null,
+    "special": "ohko",
     "multiHit": null
   },
   {
@@ -9344,7 +9349,7 @@
       "bite": false,
       "slice": false
     },
-    "special": null,
+    "special": "beat-up",
     "multiHit": null
   },
   {
@@ -9628,7 +9633,7 @@
     "nameEn": "Present",
     "type": "ノーマル",
     "category": "物理",
-    "power": null,
+    "power": 40,
     "accuracy": 90,
     "pp": 16,
     "priority": 0,
@@ -9642,7 +9647,12 @@
       "slice": false
     },
     "special": null,
-    "multiHit": null
+    "multiHit": null,
+    "powerOptions": [
+      40,
+      80,
+      120
+    ]
   },
   {
     "name": "ふんえん",
@@ -9966,7 +9976,7 @@
       "bite": false,
       "slice": false
     },
-    "special": null,
+    "special": "reflect",
     "multiHit": null
   },
   {
@@ -10878,7 +10888,7 @@
       "bite": false,
       "slice": false
     },
-    "special": null,
+    "special": "reflect",
     "multiHit": null
   },
   {
@@ -11194,7 +11204,7 @@
       "bite": false,
       "slice": false
     },
-    "special": null,
+    "special": "reflect",
     "multiHit": null
   },
   {

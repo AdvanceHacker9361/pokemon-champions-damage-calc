@@ -1,3 +1,5 @@
+import type { DamageRule } from '@/domain/calculators/FixedDamage'
+import type { MoveInputs } from '@/domain/models/MoveInput'
 import { calculateMoveResults } from '@/application/usecases/CalculateMoveResultsUseCase'
 import { getVariableMultiHitDist } from '@/domain/calculators/KoProbabilityCalc'
 import { executeDamageCalculation, type PokemonBattleState } from '@/application/usecases/CalculateDamageUseCase'
@@ -15,12 +17,15 @@ export interface IncomingRollsInput {
   /** 現時点の防御側（被ダメ技の使用者） */
   seqDefender: PokemonBattleState
   /** 防御側パネルの技スロットと威力選択（powerOptions の解決用） */
+  defenderMoveInputs?: MoveInputs
   defenderMoves: readonly (string | null)[]
   defenderMovePowers: readonly (number | null)[]
   field: BattleField
 }
 
 export interface IncomingRolls {
+  damageRule?: DamageRule
+  blocked?: string
   dmg: number[]
   hits?: number[][]
   hitCountDist?: ReturnType<typeof getVariableMultiHitDist>
@@ -28,7 +33,8 @@ export interface IncomingRolls {
 
 /** 防御側の技（攻守入替）で攻撃側への被ダメロールを算出 */
 export function computeIncomingRolls(input: IncomingRollsInput): IncomingRolls | null {
-  const { moveName, crit, glaiveRushVulnerable, seqAttacker, seqDefender, field: battleField } = input
+  const { moveName, crit, glaiveRushVulnerable, seqAttacker, seqDefender, field } = input
+  const battleField = { ...field, isAttackerTailwind: field.isDefenderTailwind, isDefenderTailwind: field.isAttackerTailwind }
   const move = MoveRepository.findByName(moveName)
   if (!move || move.category === '変化') return null
 
@@ -42,18 +48,21 @@ export function computeIncomingRolls(input: IncomingRollsInput): IncomingRolls |
   const target = glaiveRushVulnerable ? { ...seqAttacker, glaiveRushVulnerable: true } : seqAttacker
   try {
     const multi = m.multiHit
-    if (!multi) {
+    if (!multi && m.special !== 'beat-up') {
       const res = executeDamageCalculation({
         attacker: seqDefender, defender: target, move: m, field: battleField,
         isCritical: crit || m.alwaysCrit === true,
       })
-      return { dmg: Array.from(res.rolls) }
+      if (res.outcome?.kind === 'noEffect') return { dmg: [0], blocked: res.outcome.reason ?? '効果がない' }
+      if (res.outcome?.kind === 'failed' && !res.damageRule) return { dmg: [0], blocked: '失敗（' + res.outcome.reason + '）' }
+      return { dmg: Array.from(res.rolls), ...(res.damageRule && { damageRule: res.damageRule }) }
     }
 
     // 与ダメと同じ初撃補正・段階威力・防御ランク変化を使い、1使用を1イベントで渡す。
     const [row] = calculateMoveResults({
       attacker: {
         ...seqDefender, moves: [moveName, null, null, null],
+        moveInputs: input.defenderMoveInputs && slot >= 0 ? [input.defenderMoveInputs[slot]] : undefined,
         movePowers: [powerOverride, null, null, null],
       },
       defender: target, field: battleField,
@@ -67,7 +76,8 @@ export function computeIncomingRolls(input: IncomingRollsInput): IncomingRolls |
     const tail = crit ? row.weakArmorVariableRawCritResults : row.weakArmorVariableRawResults
     let hitCountDist
     let count: number
-    if (multi.type === 'variable') {
+    if (!multi) count = perHit?.length ?? 1
+    else if (multi.type === 'variable') {
       hitCountDist = getVariableMultiHitDist(seqDefender.abilityName, seqDefender.itemName)
       count = Math.max(...hitCountDist.map(d => d.hits))
     } else {

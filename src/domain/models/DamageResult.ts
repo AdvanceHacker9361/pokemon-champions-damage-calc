@@ -1,9 +1,13 @@
+import type { DamageRule, MoveOutcome } from '../calculators/FixedDamage'
 export type KoResult =
   | { type: 'guaranteed'; hits: number }
   | { type: 'chance'; hits: number; probability: number }
   | { type: 'no-ko' }
 
 export interface DamageResult {
+  outcome?: MoveOutcome
+  damageRule?: DamageRule
+  receivedDamage?: number | null
   /** Champions仕様: 16段階乱数ロール（85%〜100%の各値） */
   rolls: [
     number, number, number, number,

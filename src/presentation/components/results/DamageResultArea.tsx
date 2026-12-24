@@ -32,22 +32,8 @@ export function DamageResultArea() {
         </div>
         <ExportButton results={results} attackerName={attackerName} defenderName={defenderName} />
       </div>
-      {results.map(({ slotIndex, moveName, result, critResult, perHitResults, critPerHitResults, rawResult, rawCritResult, weakArmorPerHitResults, weakArmorCritPerHitResults, weakArmorVariableRawResults, weakArmorVariableRawCritResults, shellSideArmPhysical }) => (
-        <DamageResultRow
-          key={`${slotIndex}:${moveName}`}
-          moveName={moveName}
-          result={result}
-          critResult={critResult}
-          perHitResults={perHitResults}
-          critPerHitResults={critPerHitResults}
-          rawResult={rawResult}
-          rawCritResult={rawCritResult}
-          weakArmorPerHitResults={weakArmorPerHitResults}
-          weakArmorCritPerHitResults={weakArmorCritPerHitResults}
-          weakArmorVariableRawResults={weakArmorVariableRawResults}
-          weakArmorVariableRawCritResults={weakArmorVariableRawCritResults}
-          shellSideArmPhysical={shellSideArmPhysical}
-        />
+      {results.map(({ slotIndex, ...row }) => (
+        <DamageResultRow key={slotIndex + ':' + row.moveName} {...row} />
       ))}
     </div>
   ) : (

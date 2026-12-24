@@ -8,7 +8,7 @@ export type PokemonSnapshot = Pick<PokemonStore,
   | 'pokemonId' | 'pokemonName' | 'statNatures' | 'sp' | 'abilityName' | 'itemName'
   | 'isMega' | 'canMega' | 'availableMegas' | 'megaKey' | 'isBlade' | 'isMighty'
   | 'ranks' | 'status' | 'abilityActivated' | 'proteanType' | 'proteanStab'
-  | 'moves' | 'movePowers' | 'supremeOverlordBoost' | 'focusEnergyActive' | 'chargeActive' | 'metronomeMultiplier'
+  | 'moveInputs' | 'moves' | 'movePowers' | 'supremeOverlordBoost' | 'focusEnergyActive' | 'chargeActive' | 'metronomeMultiplier'
   | 'grounded' | 'glaiveRushVulnerable' | 'battleBondTriggered' | 'battleBondApplied' | 'flashFireBoosted'
   | 'roostActive' | 'burnedUp' | 'doubleShocked'
   | 'baseStats' | 'types' | 'weight' | 'effectiveAbility'>
@@ -32,6 +32,8 @@ export interface FieldSnapshot {
   isLightScreen: boolean
   isAuroraVeil: boolean
   isTrickRoom: boolean
+  isAttackerTailwind?: boolean
+  isDefenderTailwind?: boolean
   isGravity: boolean
 }
 

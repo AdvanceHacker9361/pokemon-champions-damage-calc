@@ -1,8 +1,9 @@
+import type { RuleContext } from '@/domain/calculators/FixedDamage'
 import type { ComputedStats, TypeName, StatusCondition } from '@/domain/models/Pokemon'
 import type { MoveData } from '@/domain/models/Move'
 import type { BattleField } from '@/domain/models/BattleField'
 
-export interface DamageCalcInput {
+export interface DamageCalcInput extends RuleContext {
   attackerStats: ComputedStats
   attackerTypes: TypeName[]
   attackerAbility: string

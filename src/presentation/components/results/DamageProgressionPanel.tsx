@@ -342,6 +342,7 @@ export function DamageProgressionPanel({ defenderMaxHp }: DamageProgressionPanel
             <Fragment key={ev.id}>
               <EventRow
                 ev={ev}
+                resolved={resolved.find(r => r.event.id === ev.id)}
                 incomingEffects={incomingEffects.get(ev.id)}
                 idx={idx}
                 total={events.length}

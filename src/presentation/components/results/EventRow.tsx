@@ -1,3 +1,4 @@
+import type { ResolvedEvent } from '@/presentation/hooks/useBattleSequence'
 import type { ProgressionEvent } from '@/presentation/store/progressionStore'
 import type { MegaPokemonRecord } from '@/data/schemas/types'
 import type { TurnRange } from '@/domain/models/PassiveEffect'
@@ -31,6 +32,7 @@ export interface EventRowProps {
   onInsertAfter: (key: string) => void
   onUpdate: (patch: Partial<ProgressionEvent>) => void
   /** きょけんとつげき後の状態によるこの行のダメージ補正（倍率・2倍状態か） */
+  resolved?: ResolvedEvent
   glaiveRush?: GlaiveRushScale
   incomingEffects?: string
 }
@@ -42,14 +44,14 @@ export function EventRow({
   attackerMaxHp, defenderMaxHp, defenderMoveOptions,
   attackerMegaOptions, defenderMegaOptions,
   onSetAttackUsages, onRemove, onMoveUp, onMoveDown, onInsertAfter, onUpdate,
-  glaiveRush, incomingEffects,
+  resolved, glaiveRush, incomingEffects,
 }: EventRowProps) {
   const frame: RowFrameProps = { idx, total, isHighlighted, insertCtx, onInsertAfter, onMoveUp, onMoveDown, onRemove }
 
   switch (ev.kind) {
     case 'attack':
       return (
-        <AttackRow
+        <AttackRow resolved={resolved}
           ev={ev} frame={frame} turnRange={turnRange}
           glaiveRush={glaiveRush} onSetAttackUsages={onSetAttackUsages}
         />
@@ -58,7 +60,7 @@ export function EventRow({
       return <PainSplitRow frame={frame} />
     case 'incoming':
       return (
-        <IncomingRow
+        <IncomingRow resolved={resolved} turnRange={turnRange}
           ev={ev} frame={frame} glaiveRush={glaiveRush}
           defenderMoveOptions={defenderMoveOptions} incomingEffects={incomingEffects} onUpdate={onUpdate}
         />

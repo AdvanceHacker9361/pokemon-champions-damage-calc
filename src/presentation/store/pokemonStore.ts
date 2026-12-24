@@ -1,3 +1,4 @@
+import { emptyMoveInput } from '@/domain/models/MoveInput'
 import { create } from 'zustand'
 import {
   withStat, getTotalSp, getRemainingsSp,
@@ -114,9 +115,16 @@ function createPokemonStore() {
       // 技を変更したらその枠の威力選択をリセット
       const movePowers: typeof s.movePowers = [...s.movePowers]
       movePowers[slot] = null
-      return { moves, movePowers }
+      const moveInputs: typeof s.moveInputs = [...s.moveInputs]
+      moveInputs[slot] = emptyMoveInput()
+      return { moves, movePowers, moveInputs }
     }),
 
+    setMoveInput: (slot, patch) => set(s => {
+      const moveInputs: typeof s.moveInputs = [...s.moveInputs]
+      moveInputs[slot] = { ...moveInputs[slot], ...patch }
+      return { moveInputs }
+    }),
     setMovePower: (slot, power) => set(s => {
       const movePowers: typeof s.movePowers = [...s.movePowers]
       movePowers[slot] = power

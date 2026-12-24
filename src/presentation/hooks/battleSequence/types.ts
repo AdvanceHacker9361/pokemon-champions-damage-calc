@@ -1,3 +1,4 @@
+import type { DamageRule } from '@/domain/calculators/FixedDamage'
 import type {
   SeqEvent,
   BattleSequenceResult,
@@ -19,6 +20,10 @@ export interface ResolvedEvent {
   glaiveRushDoubled?: boolean
   /** 被ダメ技の発数・吸収・反動の表示 */
   incomingEffects?: string
+  rule?: DamageRule
+  ruleText?: string
+  ruleHint?: string
+  missingSource?: boolean
 }
 
 /** タイムラインに描画するきのみ発動の読み取り専用行（1ステップ・片側ぶん） */

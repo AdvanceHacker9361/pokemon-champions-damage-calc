@@ -802,7 +802,11 @@ src/
 #### テスト
 - `BattleSequenceCalc.test.ts` に3件追加（1D primitive `calcCombinedKoProbability` との一致 / `extractDefenderDamageDistribution` / `attackerHp` 指定痛み分け）
 
-### V5.0.2: すばやさ・体重依存技の威力修正（2026-12-24）
+### V5.0.2: 威力未設定技・すばやさ・体重依存技の修正（2026-12-24）
+
+- 固定・HP依存・反射・一撃必殺は `FixedDamage.ts` で相性無効、失敗、入力待ちを区別。技枠のHPは単発専用。進行は時点HP、反射は本体への最終ヒットを使う。累積は同じ計算結果を再利用する。
+- はきだす・プレゼントは `powerOptions`、なげつけるは `flingPower`、ふくろだたきは段階威力型。技枠の `moveInputs` は個体登録では初期化し、セッションと個体タブで深く複製する。
+- かるわざは既定OFF、スロースタートは既定ON。おいかぜは攻守別で、被ダメ時と攻守交代時に向きを入れ替える。
 
 - エレキボールは `electro-ball`、ヒートスタンプは `heavy-slam`。ジャイロボールは比率計算の切り捨て後に1を加え、上限150。
 - `SpecialMoveCalc.ts` の実効すばやさ・体重を計算と技スロットの説明で共有。防御側の技は使用者を attacker として両者の状態を入れ替える。

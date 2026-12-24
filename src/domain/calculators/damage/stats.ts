@@ -63,6 +63,8 @@ function resolveAtk(input: DamageCalcInput, resolvedMoveType: TypeName, override
   // 攻撃段階の補正（Showdown の onModifyAtk / onModifySpA → chainModify）。
   // @smogon/calc `calculateAtModsSMSSSV` と同じ順序で列挙し、1 回だけ連結して丸める
   const atMods: number[] = []
+  if (attackerAbility === 'スロースタート' && input.attackerAbilityActivated &&
+      atkOwner === 'attacker' && atkStat === 'atk' && move.category === '物理') atMods.push(2048)
   // 特性の天候判定は実際の場の天候を使う（メガソーラーは持ち主の「技」にだけ晴れを適用する）
   const fieldWeather = input.field.weather
   if (attackerAbility === 'サンパワー' && fieldWeather === 'はれ' && move.category === '特殊') {

@@ -1,3 +1,5 @@
+import { TypeBadge } from '@/presentation/components/shared/Badge'
+import { describeOutcome } from './describeOutcome'
 import { useEffect, useRef, useState } from 'react'
 import { resolveSubstituteBypass } from '@/domain/calculators/SubstituteBypass'
 import type { DamageResult } from '@/domain/models/DamageResult'
@@ -30,6 +32,7 @@ import {
 } from './damageRow/rowDerived'
 
 interface DamageResultRowProps {
+  outcome?: DamageResult['outcome']
   moveName: string
   result: DamageResult
   critResult: DamageResult
@@ -84,8 +87,10 @@ export function DamageResultRow(props: DamageResultRowProps) {
   const terrain = useFieldStore(s => s.terrain)
   const isGravity = useFieldStore(s => s.isGravity)
 
-  const isParentalBond = attackerAbility === 'おやこあい'
-  const isDisguiseIntact = defenderAbility === 'ばけのかわ' && defenderAbilityActivated
+  const outcome = props.outcome ?? result.outcome
+  const description = describeOutcome(result, outcome)
+  const isParentalBond = !result.damageRule && moveName !== 'ふくろだたき' && attackerAbility === 'おやこあい'
+  const isDisguiseIntact = !result.damageRule && defenderAbility === 'ばけのかわ' && defenderAbilityActivated
 
   const moveRecord = MoveRepository.findByName(moveName)
   const substituteBypass = resolveSubstituteBypass({
@@ -107,7 +112,9 @@ export function DamageResultRow(props: DamageResultRowProps) {
         attackerAbility,
       })
     : null
-  const multiHit: MultiHitData | null | undefined = moveRecord?.multiHit
+  const multiHit: MultiHitData | null | undefined = moveName === 'ふくろだたき' && props.perHitResults
+    ? { type: 'escalating', powers: props.perHitResults.map(r => r.basePower) }
+    : moveRecord?.multiHit
   // 計算に実際に使われた基本威力（けたぐり・ジャイロボール・可変威力技等）。急所でも同値。
   const resolvedBasePower = result.basePower
   // 段階威力型は multiHit バッジ側で 20→40→60 と表示するため重複表示しない
@@ -216,6 +223,31 @@ export function DamageResultRow(props: DamageResultRowProps) {
   const expectedDmg = hitRate * (variableCritSummary?.expectedDmg
     ?? (critRate * avgCrit + (1 - critRate) * avgNormal))
 
+  if (description && outcome) {
+    const canAdd = outcome.kind !== 'noEffect' && !!result.damageRule
+    const pill = outcome.kind === 'ohko' ? resolveKoVisual({ koProbability: outcome.hitChance }).pillClass
+      : outcome.kind === 'rule' ? resolveKoVisual(result.koResult).pillClass : 'text-fg-muted'
+    return <div className="space-y-1.5 rounded-md border border-edge bg-surface-2 p-2.5 text-xs tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <span className="flex items-center gap-1 text-sm font-medium text-fg">
+          {displayMoveType && <TypeBadge type={displayMoveType} size="sm" />}
+          {moveName}
+        </span>
+        {description.value && <strong className="text-sm text-fg">{description.value}</strong>}
+        <span className={pill}>{description.title}</span>
+      </div>
+      {outcome.kind === 'rule' && <div className="flex items-center gap-2 text-[11px] text-fg-muted">
+        <DamageBar className="flex-1" percentMin={result.percentMin} percentMax={result.percentMax} koResult={result.koResult} />
+        残HP {Math.max(0, outcome.targetHp - max)}/{defenderMaxHp}
+      </div>}
+      <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-fg-muted">
+        <span>{description.hint}{outcome.kind === 'rule' && '　期待: ' + (max * hitRate).toFixed(1)}</span>
+        {canAdd && <button className="h-8 rounded border border-accent-border bg-accent-bg px-2 text-xs text-accent sm:h-7"
+          type="button" onClick={handleAddToAccum}>{added ? '✓ 加算済み' : '+ 加算'}{addedCount > 0 && ' (' + addedCount + ')'}</button>}
+      </div>
+    </div>
+  }
+
   if (min === 0 && max === 0) {
     return (
       <div className="rounded-md border border-edge bg-surface-2 p-2.5">
@@ -227,6 +259,7 @@ export function DamageResultRow(props: DamageResultRowProps) {
 
   function handleAddToAccum() {
     const payload = buildRowAttackPayload({
+      damageRule: result.damageRule, receivedDamage: result.receivedDamage,
       attackerName, moveName, isCritical, isParentalBond, isDisguiseIntact, isForcedCrit,
       hadMultiscale, multiHit, moveCritChance, variableMultiHitDist,
       rolls, rawRolls, effectiveRolls, critRollsBase, rawCritRollsBase, effectiveCritRolls,

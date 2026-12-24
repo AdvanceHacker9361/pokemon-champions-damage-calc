@@ -25,19 +25,19 @@ export function MoveMetaChips({ move, power, displayType, powerTitle }: MoveMeta
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1">
       <TypeBadge type={displayType ?? move.type} />
-      <span className="rounded bg-surface-3 px-1.5 py-0.5 text-[10px] font-medium text-fg-muted">
+      <span className="rounded bg-surface-3 px-1.5 py-0.5 text-[11px] font-medium text-fg-muted">
         {move.category}
       </span>
       {powerLabel && (
         <span
-          className="rounded bg-surface-3 px-1.5 py-0.5 text-[10px] font-mono text-fg-subtle"
+          className="rounded bg-surface-3 px-1.5 py-0.5 text-[11px] font-mono text-fg-subtle"
           title={powerTitle}
         >
           {powerLabel}
         </span>
       )}
       {hitLabel && (
-        <span className="rounded bg-surface-3 px-1.5 py-0.5 text-[10px] font-medium text-fg-subtle">
+        <span className="rounded bg-surface-3 px-1.5 py-0.5 text-[11px] font-medium text-fg-subtle">
           {hitLabel}
         </span>
       )}

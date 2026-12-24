@@ -1,3 +1,5 @@
+import { MoveInputFields } from './MoveInputFields'
+import { ItemRepository } from '@/data/repositories/ItemRepository'
 import { useState, useEffect, useMemo } from 'react'
 import { MoveSelect } from './MoveSelect'
 import { useAttackerStore, useDefenderStore, type PokemonStore } from '@/presentation/store/pokemonStore'
@@ -88,6 +90,8 @@ function describeTerrainPulse(
 }
 
 export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxHP }: MoveSlotsProps) {
+  const atkWind = useFieldStore(s => s.isAttackerTailwind)
+  const defWind = useFieldStore(s => s.isDefenderTailwind)
   const weather = useFieldStore(s => s.weather)
   const terrain = useFieldStore(s => s.terrain)
   const isGravity = useFieldStore(s => s.isGravity)
@@ -217,6 +221,8 @@ export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxH
               const context = {
                 move: moveRecord,
                 attackerStats: acting.stats,
+                isAttackerTailwind: side === 'attacker' ? atkWind : defWind,
+                isDefenderTailwind: side === 'attacker' ? defWind : atkWind,
                 defenderStats: target.stats,
                 attackerRawStats: acting.rawStats,
                 defenderRawStats: target.rawStats,
@@ -241,6 +247,7 @@ export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxH
                 describeBasePower(moveRecord, displayPower, context)
             }
           }
+          if (moveRecord?.special === 'fling') displayPower = ItemRepository.findByName(acting.item ?? '')?.flingPower ?? null
           const typeBarColor = displayType ? typeColor(displayType) : 'transparent'
 
           return (
@@ -264,6 +271,8 @@ export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxH
                     displayType={displayType ?? undefined}
                     powerTitle={powerTitle}
                   />
+                  <MoveInputFields key={moveRecord.name} move={moveRecord} slot={slot} side={side}
+                    userMax={acting.stats.hp} targetMax={target.stats.hp} flingPower={displayPower} />
                 </div>
               )}
 
@@ -292,21 +301,24 @@ export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxH
 
               {/* ── 可変威力ボタン (powerOptions, おはかまいり等) ── */}
               {hasPowerOpts && moveName && (
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1" role="group" aria-label={moveName === 'はきだす' ? 'たくわえるの回数' : '威力の選択'}>
+                  {moveName === 'はきだす' && <span className="w-full text-xs text-fg-muted">たくわえる</span>}
                   {moveRecord!.powerOptions!.map(p => (
                     <button
                       key={p}
+                      aria-pressed={(movePowers[slot] ?? moveRecord!.power) === p}
                       type="button"
                       onClick={() => setMovePower(slot, p)}
-                      className={`min-w-10 flex-1 text-xs py-0.5 rounded border transition-colors ${
+                      className={`h-8 sm:h-7 min-w-10 flex-1 text-xs py-0.5 rounded border transition-colors ${
                         (movePowers[slot] ?? moveRecord!.power) === p
                           ? 'bg-accent-bg border-accent-border text-accent font-medium'
                           : 'text-fg-muted border-edge hover:bg-surface-3'
                       }`}
                     >
-                      {p}
+                      {moveName === 'はきだす' && (p / 100) + '回 '}{p}
                     </button>
                   ))}
+                  {moveName === 'プレゼント' && <span className="w-full text-[11px] text-fg-muted">回復の場合: 相手HP +{Math.floor(target.stats.hp / 4)}</span>}
                 </div>
               )}
             </div>

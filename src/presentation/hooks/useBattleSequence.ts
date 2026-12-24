@@ -1,3 +1,4 @@
+import { describeRuleSteps } from './battleSequence/ruleDisplay'
 import { useMemo } from 'react'
 import { useAttackerStore, useDefenderStore } from '@/presentation/store/pokemonStore'
 import { useFieldStore } from '@/presentation/store/fieldStore'
@@ -59,7 +60,7 @@ export function useBattleSequence(): BattleSequenceComputed {
     const hasBerry = defenderBerryCfg.amount > 0 || attackerBerryCfg.amount > 0
     // 防御側のみがわりだけの構成も、時系列のみがわり行のために計算する（showSequence は変えない）
     const hasSubstitute = events.some(ev => ev.kind === 'substitute')
-    const shouldCompute = showSequence || effectivePassives.length > 0 || hasBerry || hasSubstitute
+    const shouldCompute = events.some(e => e.kind === 'attack' && e.damageRule) || showSequence || effectivePassives.length > 0 || hasBerry || hasSubstitute
 
     if (!shouldCompute || !attacker.pokemonId || !defender.pokemonId) {
       return {
@@ -88,6 +89,8 @@ export function useBattleSequence(): BattleSequenceComputed {
       isLightScreen: field.isLightScreen,
       isAuroraVeil: field.isAuroraVeil,
       isTrickRoom: field.isTrickRoom,
+      isAttackerTailwind: field.isAttackerTailwind,
+      isDefenderTailwind: field.isDefenderTailwind,
       isGravity: field.isGravity,
     }
 
@@ -118,6 +121,7 @@ export function useBattleSequence(): BattleSequenceComputed {
       ? runBattleSequence(critSeqEvents, attackerMaxHp, defenderMaxHp, runOpts)
       : result
 
+    describeRuleSteps(resolved, stepEventIds, result)
     const berryRowsByEventId = buildBerryRows(result, stepEventIds, seqEvents, defenderBerryCfg, attackerBerryCfg)
     const substituteRowsByEventId = buildSubstituteRows(result, stepEventIds, seqEvents, stepBypassReasons)
 

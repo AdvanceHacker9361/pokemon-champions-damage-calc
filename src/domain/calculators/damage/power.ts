@@ -14,6 +14,8 @@ import { resolveInputAttackerGrounded } from './matchup'
 export function resolveInputBasePower(input: DamageCalcInput): number {
   return resolveBasePower({
     ...input,
+    isAttackerTailwind: input.field.isAttackerTailwind,
+    isDefenderTailwind: input.field.isDefenderTailwind,
     weather: input.field.weather,
     terrain: input.field.terrain,
     attackerGrounded: resolveInputAttackerGrounded(input),

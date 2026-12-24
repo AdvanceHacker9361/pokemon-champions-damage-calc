@@ -1,3 +1,4 @@
+import { ruleDamage } from '../FixedDamage'
 import type { SeqEvent } from './types'
 import { advanceBerry } from './berry'
 import { createHitTransitions } from './hits'
@@ -22,7 +23,12 @@ export function createTransition(state: BattleState) {
       for (const [key, p] of joint) {
         const st = dec(key)
         if ((targetDefender ? st.dSub : st.aSub) <= 0) continue
-        if (ev.bypassSubstitute === true) stats.bypassedProb += p
+        const rule = ev.kind !== 'multiHit' && ev.damageRule
+        if (rule) {
+          const n = ruleDamage(rule, targetDefender ? st.a : st.d, targetDefender ? st.d : st.a,
+            ev.receivedDamage ?? st.received)
+          if (n > 0) stats.hitProb += p * (rule.type === 'ohko' ? rule.hitChance : 1)
+        } else if (ev.bypassSubstitute === true) stats.bypassedProb += p
         else stats.hitProb += p
       }
     }
@@ -35,11 +41,25 @@ export function createTransition(state: BattleState) {
     }
 
     for (const [key, p] of joint) {
-      const { a, d, dState, aState, dSub, aSub } = dec(key)
+      const { a, d, dState, aState, dSub, aSub, received } = dec(key)
 
       switch (ev.kind) {
         case 'attack':
         case 'incoming': {
+          if (ev.damageRule) {
+            const rule = ev.damageRule
+            const r = ev.kind === 'attack'
+              ? ruleDamage(rule, a, d, ev.receivedDamage ?? received)
+              : ruleDamage(rule, d, a, ev.receivedDamage ?? received)
+            const stats = state.stats.ruleDamage ??= { min: r, max: r, failedProb: 0 }
+            stats.min = Math.min(stats.min, r)
+            stats.max = Math.max(stats.max, r)
+            if (!r) stats.failedProb += p
+            const chance = rule.type === 'ohko' ? rule.hitChance : 1
+            if (chance < 1) addLive(a, d, dState, aState, dSub, aSub, p * (1 - chance))
+            applyRoll(a, d, dState, aState, dSub, aSub, p * chance, r, ev, addLive)
+            break
+          }
           for (const [r, rp] of iterDist(ev.dmg)) {
             applyRoll(a, d, dState, aState, dSub, aSub, p * rp, r, ev, addLive)
           }
@@ -47,7 +67,7 @@ export function createTransition(state: BattleState) {
         }
         case 'setupTurn':
         case 'megaEvolve': {
-          addLive(a, d, dState, aState, dSub, aSub, p)
+          addLive(a, d, dState, aState, dSub, aSub, p, received)
           break
         }
         case 'substitute': {
@@ -59,16 +79,16 @@ export function createTransition(state: BattleState) {
           if (existing || cost <= 0 || (defender ? d : a) <= cost) {
             stats.failedProb += p
             if (existing) stats.failedExistingProb += p
-            addLive(a, d, dState, aState, dSub, aSub, p)
+            addLive(a, d, dState, aState, dSub, aSub, p, received)
             break
           }
           stats.createdProb += p
           if (defender) {
             const t = triggerD(d - cost, dState, p)
-            addLive(a, t.hp, t.state, aState, cost, aSub, p)
+            addLive(a, t.hp, t.state, aState, cost, aSub, p, received)
           } else {
             const t = triggerA(a - cost, aState, p)
-            addLive(t.hp, d, dState, t.state, dSub, cost, p)
+            addLive(t.hp, d, dState, t.state, dSub, cost, p, received)
           }
           break
         }
@@ -77,14 +97,14 @@ export function createTransition(state: BattleState) {
             // 攻撃側HP固定（総合累積モード）: 防御側のみ均し、攻撃側HPは不変
             const nd0 = clamp(Math.floor((ev.attackerHp + d) / 2), 0, defenderMaxHp)
             const t = triggerD(nd0, dState, p)
-            addLive(a, t.hp, t.state, aState, dSub, aSub, p)
+            addLive(a, t.hp, t.state, aState, dSub, aSub, p, received)
           } else {
             const v = Math.floor((a + d) / 2)
             const na = clamp(v, 0, attackerMaxHp)
             const nd0 = clamp(v, 0, defenderMaxHp)
             const t = triggerD(nd0, dState, p)
             const ta = afterAttackerHpChange(a, na, aState, p)
-            addLive(ta.hp, t.hp, t.state, ta.state, dSub, aSub, p)
+            addLive(ta.hp, t.hp, t.state, ta.state, dSub, aSub, p, received)
           }
           break
         }
@@ -93,7 +113,7 @@ export function createTransition(state: BattleState) {
           if (nd0 <= 0) outcome.koProb += p
           else {
             const t = triggerD(nd0, dState, p)
-            addLive(a, t.hp, t.state, aState, dSub, aSub, p)
+            addLive(a, t.hp, t.state, aState, dSub, aSub, p, received)
           }
           break
         }
@@ -102,26 +122,26 @@ export function createTransition(state: BattleState) {
           if (na <= 0) recordAttackerFaint(d, p)
           else {
             const ta = afterAttackerHpChange(a, na, aState, p)
-            addLive(ta.hp, d, dState, ta.state, dSub, aSub, p)
+            addLive(ta.hp, d, dState, ta.state, dSub, aSub, p, received)
           }
           break
         }
         case 'defenderRecover': {
-          addLive(a, clamp(d + ev.amount, 0, defenderMaxHp), dState, aState, dSub, aSub, p)
+          addLive(a, clamp(d + ev.amount, 0, defenderMaxHp), dState, aState, dSub, aSub, p, received)
           break
         }
         case 'attackerRecover': {
-          addLive(clamp(a + ev.amount, 0, attackerMaxHp), d, dState, aState, dSub, aSub, p)
+          addLive(clamp(a + ev.amount, 0, attackerMaxHp), d, dState, aState, dSub, aSub, p, received)
           break
         }
         case 'rearmBerry': {
           // リサイクル等: 消費済みのきのみを未消費に戻す（はんすう予約カウントは維持）
           if ((ev.side ?? 'defender') === 'attacker') {
             if (aBerry.active && aBerry.consumedOf(aState) === 1) stepA.rearmProb += p
-            addLive(a, d, dState, aBerry.pack(0, aBerry.cudOf(aState)), dSub, aSub, p)
+            addLive(a, d, dState, aBerry.pack(0, aBerry.cudOf(aState)), dSub, aSub, p, received)
           } else {
             if (dBerry.active && dBerry.consumedOf(dState) === 1) stepD.rearmProb += p
-            addLive(a, d, dBerry.pack(0, dBerry.cudOf(dState)), aState, dSub, aSub, p)
+            addLive(a, d, dBerry.pack(0, dBerry.cudOf(dState)), aState, dSub, aSub, p, received)
           }
           break
         }
@@ -134,7 +154,7 @@ export function createTransition(state: BattleState) {
             if (nd0 <= 0) outcome.koProb += p
             else {
               const t = triggerD(nd0, dState, p)
-              addLive(na, t.hp, t.state, aState, dSub, aSub, p) // 攻撃側はHP上昇なのできのみは発動しない
+              addLive(na, t.hp, t.state, aState, dSub, aSub, p, received) // 攻撃側はHP上昇なのできのみは発動しない
             }
           } else {
             const actual = Math.min(ev.amount, a)
@@ -143,7 +163,7 @@ export function createTransition(state: BattleState) {
             if (na <= 0) recordAttackerFaint(nd, p)
             else {
               const ta = afterAttackerHpChange(a, na, aState, p)
-              addLive(ta.hp, nd, dState, ta.state, dSub, aSub, p) // 防御側はHP上昇なのできのみは発動しない
+              addLive(ta.hp, nd, dState, ta.state, dSub, aSub, p, received) // 防御側はHP上昇なのできのみは発動しない
             }
           }
           break
@@ -171,12 +191,12 @@ function finishTurn(state: BattleState, ev: SeqEvent, joint: Map<number, number>
   const after = new Map<number, number>()
   const addAfter = codec.sinkFor(after)
   for (const [key, p] of joint) {
-    const { a, d, dState, aState, dSub, aSub } = codec.dec(key)
+    const { a, d, dState, aState, dSub, aSub, received } = codec.dec(key)
     const defender = advanceBerry(dBerry, stepD, defenderMaxHp, d, dState, p)
     const attacker = advanceBerry(aBerry, stepA, attackerMaxHp, a, aState, p)
     for (const db of defender.branches) {
       for (const ab of attacker.branches) {
-        addAfter(attacker.hp, defender.hp, db.state, ab.state, dSub, aSub, p * db.prob * ab.prob)
+        addAfter(attacker.hp, defender.hp, db.state, ab.state, dSub, aSub, p * db.prob * ab.prob, received)
       }
     }
   }

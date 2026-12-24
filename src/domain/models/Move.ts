@@ -12,6 +12,7 @@ export type MultiHitData =
   | { type: 'escalating'; powers: number[] }
 
 export type SpecialMoveTag =
+  | 'fixed' | 'half-target-hp' | 'hp-gap' | 'user-hp' | 'reflect' | 'ohko' | 'fling' | 'beat-up'
   | 'foul-play'     // イカサマ: 相手のAを使用
   | 'body-press'    // ボディプレス: 自分のBで攻撃
   | 'photon-geyser' // フォトンゲイザー: max(A,C)で判定

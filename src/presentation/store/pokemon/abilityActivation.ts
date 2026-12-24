@@ -4,6 +4,7 @@
  * HP 減少が必要な特性は OFF とする。
  */
 const INITIALLY_ACTIVATED_ABILITIES = new Set([
+  'スロースタート',
   'マルチスケイル',   // HP満タン
   'ファントムガード', // HP満タン
   'ばけのかわ',       // 戦闘開始時は有効

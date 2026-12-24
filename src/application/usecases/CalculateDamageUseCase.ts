@@ -1,3 +1,5 @@
+import { ItemRepository } from '@/data/repositories/ItemRepository'
+import type { RuleContext } from '@/domain/calculators/FixedDamage'
 import { calculateDamage, isMoldBreaker } from '@/domain/calculators/DamageCalculator'
 import { resolveShellSideArm } from '@/domain/calculators/ShellSideArm'
 import { calculateStats } from '@/application/usecases/CalculateStatsUseCase'
@@ -40,7 +42,7 @@ export interface PokemonBattleState {
   glaiveRushVulnerable?: boolean
 }
 
-export interface CalculateDamageInput {
+export interface CalculateDamageInput extends RuleContext {
   attacker: PokemonBattleState
   defender: PokemonBattleState
   move: MoveData
@@ -172,7 +174,12 @@ export function executeDamageCalculation(
     defenderWeight: input.defender.weight,
     defenderGrounded: input.defender.grounded,
     defenderGlaiveRushVulnerable: input.defender.glaiveRushVulnerable,
-    move: input.move,
+    moveInput: input.moveInput,
+    attackerStartHp: input.attackerStartHp,
+    defenderStartHp: input.defenderStartHp,
+    move: input.move.special === 'fling'
+      ? { ...input.move, power: ItemRepository.findByName(input.attacker.itemName ?? '')?.flingPower ?? null }
+      : input.move,
     field: input.field,
     isCritical: input.isCritical,
     skipHalfBerry: input.skipHalfBerry,

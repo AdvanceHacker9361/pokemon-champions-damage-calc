@@ -37,7 +37,12 @@ const VALID_PP = new Set([8, 12, 16, 20])
 
 const VALID_CATEGORIES = new Set(['物理', '特殊', '変化'])
 
+it('全持ち物になげつけるの威力または投げられない印がある', () => {
+  for (const { flingPower } of items) expect(flingPower === null || (Number.isInteger(flingPower) && flingPower > 0)).toBe(true)
+})
+
 const VALID_SPECIAL_TAGS = new Set([
+  'fixed', 'half-target-hp', 'hp-gap', 'user-hp', 'reflect', 'ohko', 'fling', 'beat-up',
   null, 'foul-play', 'body-press', 'photon-geyser', 'psyshock', 'gyro-ball', 'electro-ball',
   'grass-knot', 'low-kick', 'hex', 'facade', 'stealth-rock',
   'freeze-dry', 'weather-ball', 'stored-power', 'reversal',

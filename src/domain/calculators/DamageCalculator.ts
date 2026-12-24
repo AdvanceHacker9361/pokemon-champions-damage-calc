@@ -1,3 +1,4 @@
+import { calculateRule, moveRule } from './FixedDamage'
 import type { DamageResult } from '@/domain/models/DamageResult'
 import { calcKoProbability } from '@/domain/calculators/KoProbabilityCalc'
 import { calcRollPercent } from '@/domain/models/DamageResult'
@@ -32,10 +33,18 @@ export { wouldHalfBerryActivate } from './damage/finalModifiers'
 export function calculateDamage(input: DamageCalcInput): DamageResult {
   const { defenderStats } = input
   const matchup = resolveMatchup(input)
+  const rule = moveRule(input.move, input.attackerTypes.includes('こおり'))
+  if (rule) return calculateRule(input, rule, matchup.immune)
   const basePower = resolveInputBasePower(input)
   const power = resolvePower(input, basePower, matchup)
   if (power === 0) {
     return {
+      ...(input.move.special === 'fling' && {
+        outcome: matchup.immune ? { kind: 'noEffect' as const } : {
+          kind: 'failed' as const, reason: !input.attackerItem || input.attackerItem === 'なし'
+            ? '持ち物なし' : input.attackerItem + 'は投げられません',
+        },
+      }),
       rolls: zeroRolls(), min: 0, max: 0,
       defenderMaxHp: defenderStats.hp,
       percentMin: 0, percentMax: 0,

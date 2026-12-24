@@ -1,3 +1,4 @@
+import { cloneMoveInputs } from '@/domain/models/MoveInput'
 import type { PokemonSnapshot, PokemonTabsSnapshot } from './types'
 
 /**
@@ -30,6 +31,7 @@ export function clonePokemonSnapshot(s: PokemonSnapshot): PokemonSnapshot {
     proteanType: s.proteanType,
     proteanStab: s.proteanStab,
     moves: [...s.moves],
+    moveInputs: cloneMoveInputs(s.moveInputs),
     movePowers: [...s.movePowers],
     supremeOverlordBoost: s.supremeOverlordBoost,
     focusEnergyActive: s.focusEnergyActive,
