@@ -33,6 +33,7 @@ export interface AbilityRecord {
 }
 
 export interface ItemRecord {
+  flingPower: number | null
   name: string
   nameEn: string
   calcTag: string

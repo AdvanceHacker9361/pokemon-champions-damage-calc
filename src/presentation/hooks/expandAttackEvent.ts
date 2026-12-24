@@ -143,6 +143,12 @@ function perHitArraysOf(e: AttackEvent): PerHitArrays | null {
  * それ以外（イベントの個数・順序・ターン境界・吸収/反動）は同一になる。
  */
 export function expandAttackEvent(e: AttackEvent, params: AttackExpandParams): ExpandedAttack {
+  if (e.damageRule) {
+    const normal = Array.from({ length: e.usages }, (): SeqEvent => ({
+      kind: 'attack', dmg: e.rolls, damageRule: e.damageRule, receivedDamage: e.receivedDamage,
+    }))
+    return { normal, crit: normal }
+  }
   const tracked = params.mode === 'sequenceTrackedAttacker'
   const drain = tracked ? params.drain : undefined
   const drainBoosted = tracked ? params.drainBoosted : undefined

@@ -1,3 +1,4 @@
+import { cloneMoveInputs } from '@/domain/models/MoveInput'
 import type { BaseStats, StatKey } from '@/domain/models/Pokemon'
 import { createSpDistribution } from '@/domain/models/StatPoints'
 import { PokemonRepository } from '@/data/repositories/PokemonRepository'
@@ -52,6 +53,7 @@ export function createInitialPokemonState(): PokemonState {
     abilityActivated: false,
     proteanType: null,
     proteanStab: true,
+    moveInputs: cloneMoveInputs(),
     moves: [null, null, null, null],
     movePowers: [null, null, null, null],
     supremeOverlordBoost: 0,
@@ -115,6 +117,7 @@ export function setPokemonPatch(s: PokemonState, id: number): Partial<PokemonSta
     abilityActivated: defaultAbilityActivated(effectiveAbility),
     supremeOverlordBoost: 0,
     metronomeMultiplier: s.itemName === 'メトロノーム' ? s.metronomeMultiplier : 1,
+    moveInputs: cloneMoveInputs(),
     ...COMMON_RESET_FIELDS,
   }
 }
@@ -134,6 +137,7 @@ export function clearSelectionPatch(): Partial<PokemonState> {
     types: [],
     weight: 0,
     effectiveAbility: 'なし',
+    moveInputs: cloneMoveInputs(),
     ...COMMON_RESET_FIELDS,
   }
 }
@@ -153,6 +157,7 @@ export function resetPatch(): Partial<PokemonState> {
     metronomeMultiplier: 1,
     baseStats: { ...DEFAULT_BASE_STATS }, types: [], weight: 0,
     effectiveAbility: 'なし',
+    moveInputs: cloneMoveInputs(),
     ...COMMON_RESET_FIELDS,
   }
 }

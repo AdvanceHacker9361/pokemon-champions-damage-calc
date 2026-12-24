@@ -1,3 +1,4 @@
+import type { DamageRule } from '@/domain/calculators/FixedDamage'
 import { create } from 'zustand'
 import type { PassiveEffect, PassiveTab, PinnedTiming } from '@/domain/models/PassiveEffect'
 import { pinPassiveEffects as pinPassiveEffectsPure } from '@/domain/calculators/PassiveEffectPinning'
@@ -8,6 +9,8 @@ import type { PassiveExpansionContext } from '@/domain/calculators/PassiveEffect
  * `+加算` ボタンで生成される攻撃側の技の1使用分。
  */
 export interface AttackPayload {
+  damageRule?: DamageRule
+  receivedDamage?: number | null
   label: string
   /** 技名（吸収率などの技データ参照用。label はポケモン名等を含む表示用文字列のため別持ち） */
   moveName?: string
@@ -103,7 +106,7 @@ export type ProgressionEvent =
    */
   | { kind: 'painSplit'; id: string; attackerHp: number }
   /** 被ダメ（防御側の技を攻守入替で自動計算） */
-  | { kind: 'incoming'; id: string; moveName: string | null; crit: boolean }
+  | { kind: 'incoming'; receivedDamage?: number | null; id: string; moveName: string | null; crit: boolean }
   /** ダメージを伴わない補助技・積み技ターン。ターン経過だけを時系列へ明示する */
   | { kind: 'setupTurn'; id: string; side: 'attacker' | 'defender'; label?: string }
   /**
@@ -260,7 +263,7 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
 
   setAttackUsages: (id, usages) => set(s => ({
     events: s.events.map(e =>
-      e.kind === 'attack' && e.id === id
+      e.kind === 'attack' && e.id === id && e.damageRule?.type !== 'reflect' && e.damageRule?.type !== 'user-hp'
         ? { ...e, usages: Math.max(1, Math.min(9, Math.floor(usages))) }
         : e
     ),
@@ -283,6 +286,7 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
 
   addEventAfter: (targetId, ev) => set(s => {
     const newEv: ProgressionEvent = { ...ev, id: genId() }
+    if (targetId === '__start__') return { events: [newEv, ...s.events] }
     if (targetId === null) {
       return { events: [...s.events, newEv] }
     }
@@ -381,6 +385,7 @@ export function hasSequenceImpact(
   // 攻撃側の常時効果・やどりぎ（相手側HPも動く）はシーケンス出力の対象
   if (s.passiveEffects.some(p => p.side === 'attacker' || p.kind === 'leechSeed')) return true
   return s.events.some(e =>
+    (e.kind === 'attack' && ['user-hp', 'hp-gap', 'reflect'].includes(e.damageRule?.type ?? '')) ||
     e.kind === 'incoming' || e.kind === 'attackerConst' ||
     e.kind === 'attackerRecover' || e.kind === 'defenderConst' ||
     e.kind === 'defenderRecover' || e.kind === 'painSplit' ||

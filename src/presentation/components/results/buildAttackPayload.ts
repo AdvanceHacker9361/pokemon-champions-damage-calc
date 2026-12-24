@@ -6,6 +6,8 @@ import { MoveRepository } from '@/data/repositories/MoveRepository'
 import { resolveSubstituteBypass } from '@/domain/calculators/SubstituteBypass'
 
 export interface BuildAttackPayloadParams {
+  damageRule?: AttackPayload['damageRule']
+  receivedDamage?: number | null
   attackerName: string
   moveName: string
   isCritical: boolean
@@ -75,6 +77,18 @@ export function buildAttackPayload(params: BuildAttackPayloadParams): AttackPayl
     weakArmorVariableRawRollsByHit, weakArmorVariableRawCritRollsByHit,
     attackerAbility,
   } = params
+
+  // 従来の保存形式も満たしつつ、進行では下記ロールより時点HP・被ダメを優先する。
+  if (params.damageRule) {
+    const n = rolls[0]
+    return {
+      label: attackerName + ' の ' + moveName, moveName, usages: 1, defenderMaxHp,
+      damageRule: params.damageRule, receivedDamage: params.receivedDamage,
+      rolls, rawRolls: rolls, critRolls: rolls, rawCritRolls: rolls,
+      minDmg: n, maxDmg: n, rawMin: n, rawMax: n, critMin: n, critMax: n, rawCritMin: n, rawCritMax: n,
+      hadMultiscale: false, isForcedCrit: false, critChance: 0, bypassesSubstitute: false,
+    }
+  }
 
   // みがわり貫通（音技・すりぬけ・すじがねいり）。判定は唯一の判定元 resolveSubstituteBypass
   const moveRecord = MoveRepository.findByName(moveName)

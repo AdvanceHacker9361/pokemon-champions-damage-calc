@@ -1,3 +1,4 @@
+import { prepareMoveForCalculation } from '@/application/usecases/CalculateDamageUseCase'
 import type { PokemonStore } from '@/presentation/store/pokemonStore'
 import type { ProgressionEvent } from '@/presentation/store/progressionStore'
 import { MoveRepository } from '@/data/repositories/MoveRepository'
@@ -13,7 +14,7 @@ import {
   type AutoEventItem,
   type PassiveSchedule,
 } from '@/domain/calculators/PassiveEffectExpansion'
-import { computeTurnRanges } from '@/domain/models/PassiveEffect'
+import { resolveReflectSources, computeTurnRanges } from '@/domain/models/PassiveEffect'
 import { expandAttackEvent, resolveAttackBypassesSubstitute } from '@/presentation/hooks/expandAttackEvent'
 import { BERRY_ROWS_START_KEY, BERRY_ROWS_TRAILING_KEY, type ResolvedEvent } from './types'
 import {
@@ -54,6 +55,9 @@ export interface BuiltSequence {
 export function buildSequenceEvents(input: BuildSequenceInput): BuiltSequence {
   const { events, attacker, defender, field: battleField, passiveSchedule, attackerMaxHp, defenderMaxHp } = input
 
+  const sources = resolveReflectSources(events)
+  const tracked = new Set([...sources.values()].map(s => s.id))
+  const categories = new Map<string, string>()
   const attackerHasMegaEvent = events.some(ev => ev.kind === 'megaEvolve' && ev.side === 'attacker')
   const defenderHasMegaEvent = events.some(ev => ev.kind === 'megaEvolve' && ev.side === 'defender')
   let seqAttacker = attackerHasMegaEvent ? toBaseBattleState(attacker) : toBattleState(attacker)
@@ -123,6 +127,7 @@ export function buildSequenceEvents(input: BuildSequenceInput): BuiltSequence {
         attackSeen++
         // 吸収率: 加算時に保存した技名から取得（label はポケモン名込みのため不可）
         const move = ev.moveName ? MoveRepository.findByName(ev.moveName) : undefined
+        if (move) categories.set(ev.id, move.special === 'shell-side-arm' && ev.contact ? '物理' : move.category)
         const drainRate = move?.drain
         const drainBoosted = seqAttacker.itemName === 'おおきなねっこ'
         const recoilRate = recoilRateForMove(move, seqAttacker.abilityName)
@@ -130,11 +135,11 @@ export function buildSequenceEvents(input: BuildSequenceInput): BuiltSequence {
         const recoilTag = recoilRate ? `（反動${Math.round(recoilRate * 100)}%）` : ''
         const critTag = ev.isForcedCrit ? '（急所）' : ''
         const glaive = glaiveRushScaleOf(glaiveScales, ev.id)
-        const glaiveTag = glaive.doubled ? '（被ダメ2倍）' : ''
+        const glaiveTag = !ev.damageRule && glaive.doubled ? '（被ダメ2倍）' : ''
         // usages 展開（マルチスケイル/半減実: 全体の1発目のみ rolls、以降 rawRolls）。
         // 攻撃側HPを実HPで追跡するモードなので吸収・反動も SeqEvent に載せる。
         // みがわり貫通: 加算時に保存した判定（旧データは技の音技フラグ）
-        const bypassSubstitute = resolveAttackBypassesSubstitute(ev)
+        const bypassSubstitute = !ev.damageRule && resolveAttackBypassesSubstitute(ev)
         const bypassReason = bypassSubstitute
           ? (move?.flags?.sound === true ? '音技' : attackerBypassAbilityName(attacker.effectiveAbility))
           : undefined
@@ -154,7 +159,7 @@ export function buildSequenceEvents(input: BuildSequenceInput): BuiltSequence {
         resolved.push({
           event: ev,
           label: `与ダメ ${ev.label}${critTag}${glaiveTag}${drainTag}${recoilTag}${usageTag}`,
-          glaiveRushDoubled: glaive.doubled,
+          glaiveRushDoubled: !ev.damageRule && glaive.doubled, rule: ev.damageRule,
         })
         const attackTurnStart = turnStartOf(ev.id)
         expanded.normal.forEach((seqEv, u) => {
@@ -188,7 +193,7 @@ export function buildSequenceEvents(input: BuildSequenceInput): BuiltSequence {
         const rolls = computeIncomingRolls({
           moveName: ev.moveName, crit: ev.crit, glaiveRushVulnerable: incomingDoubled,
           seqAttacker, seqDefender,
-          defenderMoves: defender.moves, defenderMovePowers: defender.movePowers,
+          defenderMoveInputs: defender.moveInputs, defenderMoves: defender.moves, defenderMovePowers: defender.movePowers,
           field: battleField,
         })
         if (!rolls) {
@@ -196,29 +201,31 @@ export function buildSequenceEvents(input: BuildSequenceInput): BuiltSequence {
           break
         }
         const move = MoveRepository.findByName(ev.moveName)
+        if (move) categories.set(ev.id, prepareMoveForCalculation(move, seqDefender, seqAttacker).category)
         const drain = move?.drain
         const drainBoosted = seqDefender.itemName === 'おおきなねっこ'
         const recoil = recoilRateForMove(move, seqDefender.abilityName)
         const drainTag = drain ? `（防御側吸収${Math.round(drain * 100)}%${drainBoosted ? '・おおきなねっこ' : ''}）` : ''
         const recoilTag = recoil ? `（防御側反動${Math.round(recoil * 100)}%）` : ''
-        const glaiveTag = incomingDoubled ? '（被ダメ2倍）' : ''
+        const glaiveTag = !rolls.damageRule && !rolls.blocked && incomingDoubled ? '（被ダメ2倍）' : ''
         const minHits = rolls.hitCountDist?.[0].hits ?? rolls.hits?.length
         const hitTag = rolls.hits
           ? `（${minHits === rolls.hits.length ? '' : minHits + '〜'}${rolls.hits.length}発）` : ''
-        const label = `攻撃側被ダメ ${ev.moveName}${hitTag}${ev.crit ? '（急所）' : ''}${glaiveTag}${drainTag}${recoilTag}`
+        const label = `攻撃側被ダメ ${ev.moveName}${hitTag}${ev.crit && !rolls.damageRule && !rolls.blocked ? '（急所）' : ''}${glaiveTag}${drainTag}${recoilTag}`
         // みがわり貫通: その時点（メガシンカ前後）の防御側の実効特性と技で判定
-        const bypass = move
+        const bypass = move && !rolls.damageRule
           ? resolveSubstituteBypass({ attackerAbility: seqDefender.abilityName, move })
           : { bypass: false, reason: null }
         if (bypass.bypass) {
           stepBypassReasons.set(seqEvents.length, bypass.reason === 'sound' ? '音技' : seqDefender.abilityName)
         }
         pushSeq({
-          kind: 'incoming', ...rolls, drain, drainBoosted, recoil,
+          kind: 'incoming', ...rolls, ...(rolls.damageRule && { receivedDamage: ev.receivedDamage }), drain, drainBoosted, recoil,
           ...(bypass.bypass ? { bypassSubstitute: true } : {}),
         }, label)
         resolved.push({
-          event: ev, label, glaiveRushDoubled: incomingDoubled,
+          event: ev, label, glaiveRushDoubled: !rolls.damageRule && !rolls.blocked && incomingDoubled,
+          rule: rolls.damageRule, ruleText: rolls.blocked,
           incomingEffects: hitTag + drainTag + recoilTag,
         })
         // 防御側が もえつきる・でんこうそうげき を使った後は、防御側の以降の技でタイプ一致が消える
@@ -299,6 +306,35 @@ export function buildSequenceEvents(input: BuildSequenceInput): BuiltSequence {
   // count が既存ターン数を超えた分は末尾に追加ターンとして続ける
   currentOwner = BERRY_ROWS_TRAILING_KEY
   pushAuto(passiveSchedule.trailing, autoSeq++)
+
+  // 反射元は最後の使用だけを記録し、通常・急所込みの両分布で同じ対応を使う。
+  for (const row of resolved) {
+    const ev = row.event
+    if (ev.kind !== 'attack' && ev.kind !== 'incoming') continue
+    const rule = row.rule
+    const source = sources.get(ev.id)
+    const category = source && categories.get(source.id)
+    let invalid = false
+    if (rule?.type === 'reflect' && ev.receivedDamage == null) {
+      if (!source || !category) {
+        row.ruleHint = '直前に受けたダメージがありません'
+        row.missingSource = true
+        invalid = true
+      } else if (rule.accepts !== 'any' && rule.accepts !== category) {
+        row.ruleHint = source.moveName + 'は' + category + '技のため反射できません'
+        invalid = true
+      } else {
+        row.ruleHint = '受けたダメージ: 自動（#' + (events.findIndex(e => e.id === source.id) + 1) + ' ' + source.moveName + '）'
+      }
+    }
+    if (!tracked.has(ev.id) && !invalid) continue
+    const i = stepEventIds.lastIndexOf(ev.id)
+    for (const hit of [seqEvents[i], critSeqEvents[i]]) {
+      if (!hit || (hit.kind !== 'attack' && hit.kind !== 'incoming' && hit.kind !== 'multiHit')) continue
+      if (tracked.has(ev.id)) hit.trackDamage = true
+      if (invalid && hit.kind !== 'multiHit') hit.receivedDamage = 0
+    }
+  }
 
   return { seqEvents, critSeqEvents, labels, stepEventIds, stepBypassReasons, resolved }
 }

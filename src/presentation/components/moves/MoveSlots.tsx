@@ -1,3 +1,5 @@
+import { MoveInputFields } from './MoveInputFields'
+import { ItemRepository } from '@/data/repositories/ItemRepository'
 import { useState, useEffect, useMemo } from 'react'
 import { MoveSelect } from './MoveSelect'
 import { useAttackerStore, useDefenderStore, type PokemonStore } from '@/presentation/store/pokemonStore'
@@ -6,7 +8,7 @@ import type { ComputedStats, StatKey, StatusCondition, TerrainField, TypeName } 
 import type { MoveRecord } from '@/data/schemas/types'
 import { MoveRepository } from '@/data/repositories/MoveRepository'
 import { calculateStats } from '@/application/usecases/CalculateStatsUseCase'
-import { resolveReversalPower } from '@/domain/calculators/SpecialMoveCalc'
+import { effectiveSpeed, effectiveWeight, resolveReversalPower, type PowerConditions } from '@/domain/calculators/SpecialMoveCalc'
 import { resolveBasePower } from '@/domain/calculators/MovePowerResolution'
 import {
   resolveAttackerGrounded,
@@ -34,6 +36,8 @@ interface MoveSlotsProps {
 /** 威力解決に必要な片側ぶんの文脈 */
 interface SideContext {
   stats: ComputedStats
+  rawStats: ComputedStats
+  activated: boolean
   weight: number
   status: StatusCondition
   ranks: Record<StatKey, number>
@@ -46,21 +50,24 @@ interface SideContext {
 function describeBasePower(
   move: MoveRecord,
   power: number,
-  acting: SideContext,
-  target: SideContext,
+  ctx: PowerConditions,
 ): string | undefined {
   switch (move.special) {
     case 'low-kick':
     case 'grass-knot':
-      return `相手体重 ${target.weight.toFixed(1)}kg → 威力${power}`
+      return `相手体重 ${effectiveWeight(ctx, 'defender').toFixed(1)}kg → 威力${power}`
     case 'heavy-slam': {
-      const ratio = target.weight > 0 ? acting.weight / target.weight : 0
-      return `体重比 ${ratio.toFixed(1)}倍 (自分${acting.weight.toFixed(1)}kg / 相手${target.weight.toFixed(1)}kg) → 威力${power}`
+      const self = effectiveWeight(ctx, 'attacker')
+      const other = effectiveWeight(ctx, 'defender')
+      const ratio = other > 0 ? self / other : 0
+      return `体重比 ${ratio.toFixed(1)}倍 (自分${self.toFixed(1)}kg / 相手${other.toFixed(1)}kg) → 威力${power}`
     }
+    case 'electro-ball':
+      return `S比 自分${effectiveSpeed(ctx, 'attacker')} / 相手${effectiveSpeed(ctx, 'defender')} → 威力${power}`
     case 'gyro-ball':
-      return `S比 相手${target.stats.spe} / 自分${acting.stats.spe} → 威力${power}`
+      return `S比 相手${effectiveSpeed(ctx, 'defender')} / 自分${effectiveSpeed(ctx, 'attacker')} → 威力${power}`
     case 'stored-power': {
-      const sum = Object.values(acting.ranks).reduce((s, v) => s + Math.max(0, v), 0)
+      const sum = Object.values(ctx.attackerRankModifiers ?? {}).reduce((s, v) => s + Math.max(0, v), 0)
       return `ランク上昇 合計+${sum} → 威力${power}`
     }
     default:
@@ -83,6 +90,8 @@ function describeTerrainPulse(
 }
 
 export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxHP }: MoveSlotsProps) {
+  const atkWind = useFieldStore(s => s.isAttackerTailwind)
+  const defWind = useFieldStore(s => s.isDefenderTailwind)
   const weather = useFieldStore(s => s.weather)
   const terrain = useFieldStore(s => s.terrain)
   const isGravity = useFieldStore(s => s.isGravity)
@@ -96,6 +105,7 @@ export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxH
   const atkTypes = useAttackerStore(s => s.types)
   const atkItem = useAttackerStore(s => s.itemName)
   const attackerAbility = useAttackerStore(s => s.effectiveAbility)
+  const atkActivated = useAttackerStore(s => s.abilityActivated)
 
   const defBaseStats = useDefenderStore(s => s.baseStats)
   const defSp = useDefenderStore(s => s.sp)
@@ -106,24 +116,29 @@ export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxH
   const defTypes = useDefenderStore(s => s.types)
   const defItem = useDefenderStore(s => s.itemName)
   const defenderAbility = useDefenderStore(s => s.effectiveAbility)
+  const defActivated = useDefenderStore(s => s.abilityActivated)
 
   const attackerCtx = useMemo<SideContext>(() => ({
     stats: calculateStats({
       baseStats: atkBaseStats, sp: atkSp, statNatures: atkNatures, ranks: atkRanks,
     }),
+    rawStats: calculateStats({ baseStats: atkBaseStats, sp: atkSp, statNatures: atkNatures }),
+    activated: atkActivated,
     weight: atkWeight, status: atkStatus, ranks: atkRanks, ability: attackerAbility,
     types: atkTypes, item: atkItem,
   }), [atkBaseStats, atkSp, atkNatures, atkRanks, atkWeight, atkStatus, attackerAbility,
-       atkTypes, atkItem])
+       atkTypes, atkItem, atkActivated])
 
   const defenderCtx = useMemo<SideContext>(() => ({
     stats: calculateStats({
       baseStats: defBaseStats, sp: defSp, statNatures: defNatures, ranks: defRanks,
     }),
+    rawStats: calculateStats({ baseStats: defBaseStats, sp: defSp, statNatures: defNatures }),
+    activated: defActivated,
     weight: defWeight, status: defStatus, ranks: defRanks, ability: defenderAbility,
     types: defTypes, item: defItem,
   }), [defBaseStats, defSp, defNatures, defRanks, defWeight, defStatus, defenderAbility,
-       defTypes, defItem])
+       defTypes, defItem, defActivated])
 
   // 防御側パネルの「攻撃側被ダメ用の技」では防御側が撃つ側になる（useBattleSequence の incoming と同じ向き）
   const acting = side === 'attacker' ? attackerCtx : defenderCtx
@@ -203,10 +218,20 @@ export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxH
             } else if (isReversal) {
               displayPower = reversalPower
             } else {
-              displayPower = resolveBasePower({
+              const context = {
                 move: moveRecord,
                 attackerStats: acting.stats,
+                isAttackerTailwind: side === 'attacker' ? atkWind : defWind,
+                isDefenderTailwind: side === 'attacker' ? defWind : atkWind,
                 defenderStats: target.stats,
+                attackerRawStats: acting.rawStats,
+                defenderRawStats: target.rawStats,
+                attackerAbilityActivated: acting.activated,
+                defenderAbilityActivated: target.activated,
+                attackerItem: acting.item,
+                defenderItem: target.item,
+                defenderAbility: target.ability,
+                defenderStatus: target.status,
                 attackerWeight: acting.weight,
                 defenderWeight: target.weight,
                 attackerStatus: acting.status,
@@ -215,12 +240,14 @@ export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxH
                 terrain,
                 attackerGrounded: actingGrounded,
                 attackerAbility: acting.ability,
-              })
+              }
+              displayPower = resolveBasePower(context)
               powerTitle =
                 describeTerrainPulse(moveRecord, displayPower, terrain, actingGrounded) ??
-                describeBasePower(moveRecord, displayPower, acting, target)
+                describeBasePower(moveRecord, displayPower, context)
             }
           }
+          if (moveRecord?.special === 'fling') displayPower = ItemRepository.findByName(acting.item ?? '')?.flingPower ?? null
           const typeBarColor = displayType ? typeColor(displayType) : 'transparent'
 
           return (
@@ -244,6 +271,8 @@ export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxH
                     displayType={displayType ?? undefined}
                     powerTitle={powerTitle}
                   />
+                  <MoveInputFields key={moveRecord.name} move={moveRecord} slot={slot} side={side}
+                    userMax={acting.stats.hp} targetMax={target.stats.hp} flingPower={displayPower} />
                 </div>
               )}
 
@@ -272,21 +301,24 @@ export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxH
 
               {/* ── 可変威力ボタン (powerOptions, おはかまいり等) ── */}
               {hasPowerOpts && moveName && (
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1" role="group" aria-label={moveName === 'はきだす' ? 'たくわえるの回数' : '威力の選択'}>
+                  {moveName === 'はきだす' && <span className="w-full text-xs text-fg-muted">たくわえる</span>}
                   {moveRecord!.powerOptions!.map(p => (
                     <button
                       key={p}
+                      aria-pressed={(movePowers[slot] ?? moveRecord!.power) === p}
                       type="button"
                       onClick={() => setMovePower(slot, p)}
-                      className={`min-w-10 flex-1 text-xs py-0.5 rounded border transition-colors ${
+                      className={`h-8 sm:h-7 min-w-10 flex-1 text-xs py-0.5 rounded border transition-colors ${
                         (movePowers[slot] ?? moveRecord!.power) === p
                           ? 'bg-accent-bg border-accent-border text-accent font-medium'
                           : 'text-fg-muted border-edge hover:bg-surface-3'
                       }`}
                     >
-                      {p}
+                      {moveName === 'はきだす' && (p / 100) + '回 '}{p}
                     </button>
                   ))}
+                  {moveName === 'プレゼント' && <span className="w-full text-[11px] text-fg-muted">回復の場合: 相手HP +{Math.floor(target.stats.hp / 4)}</span>}
                 </div>
               )}
             </div>

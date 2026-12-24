@@ -1,3 +1,5 @@
+import { MoveRepository } from '@/data/repositories/MoveRepository'
+import { effectiveSpeed, effectiveWeight } from '@/domain/calculators/SpecialMoveCalc'
 import { describe, it, expect } from 'vitest'
 import { resolveBasePower } from '@/domain/calculators/MovePowerResolution'
 import type { BasePowerContext } from '@/domain/calculators/MovePowerResolution'
@@ -88,15 +90,66 @@ describe('resolveBasePower（共有の基本威力リゾルバ）', () => {
     })
   })
 
+  it.each([
+    [400, 100, 150], [399, 100, 120], [300, 100, 120], [299, 100, 80],
+    [200, 100, 80], [199, 100, 60], [100, 100, 60], [99, 100, 40], [100, 0, 40],
+  ])('エレキボール 自分S%d / 相手S%d → 威力%d', (self, target, power) => {
+    expect(resolveBasePower(ctx({
+      move: makeMove(null, 'electro-ball'),
+      attackerStats: { ...attackerStats, spe: self },
+      defenderStats: { ...defenderStats, spe: target },
+    }))).toBe(power)
+  })
+
+  it.each([[100, 100, 26], [200, 30, 4], [0, 100, 1]])(
+    'ジャイロボール 自分S%d / 相手S%d → 威力%d', (self, target, power) => {
+      expect(resolveBasePower(ctx({
+        move: makeMove(1, 'gyro-ball'),
+        attackerStats: { ...attackerStats, spe: self },
+        defenderStats: { ...defenderStats, spe: target },
+      }))).toBe(power)
+    })
+
+  it.each([
+    [{ attackerStatus: 'まひ' }, 50],
+    [{ attackerItem: 'こだわりスカーフ' }, 151],
+    [{ attackerItem: 'くろいてっきゅう' }, 50],
+    [{ attackerAbility: 'すいすい', weather: 'あめ' }, 202],
+    [{ attackerAbility: 'ようりょくそ', weather: 'はれ' }, 202],
+    [{ attackerAbility: 'すなかき', weather: 'すなあらし' }, 202],
+    [{ attackerAbility: 'ゆきかき', weather: 'ゆき' }, 202],
+    [{ attackerAbility: 'サーフテール', terrain: 'エレキ' }, 202],
+    [{ attackerAbility: 'はやあし', attackerStatus: 'まひ' }, 151],
+    [{ attackerAbility: 'はやあし', attackerStatus: 'どく', attackerItem: 'こだわりスカーフ' }, 227],
+    [{ attackerAbility: 'こだいかっせい', weather: 'はれ' }, 151],
+    [{ attackerAbility: 'クォークチャージ', terrain: 'エレキ' }, 151],
+    [{ attackerAbility: 'こだいかっせい', attackerItem: 'ブーストエナジー' }, 151],
+    [{ attackerAbility: 'クォークチャージ', attackerAbilityActivated: true }, 151],
+    [{ attackerAbility: 'こだいかっせい', weather: 'はれ', attackerRawStats: attackerStats }, 101],
+    [{ attackerAbility: 'ようりょくそ', defenderAbility: 'メガソーラー' }, 101],
+  ] as const)('実効すばやさ %j → %d', (conditions, expected) => {
+    expect(effectiveSpeed({
+      attackerStats: { ...attackerStats, spe: 101 },
+      attackerRawStats: { ...attackerStats, spe: 202 },
+      defenderStats, ...conditions,
+    }, 'attacker')).toBe(expected)
+  })
+
+  it('ライトメタルは hg 単位で切り捨て、最低 1 hg', () => {
+    const conditions = { attackerStats, defenderStats, defenderAbility: 'ライトメタル' }
+    expect(effectiveWeight({ ...conditions, defenderWeight: 50.1 }, 'defender')).toBe(25)
+    expect(effectiveWeight({ ...conditions, defenderWeight: 0.1 }, 'defender')).toBe(0.1)
+  })
+
   describe('ジャイロボール（S比）', () => {
     const gyroBall = makeMove(1, 'gyro-ball')
 
-    it('自分S=50 / 相手S=200 → 威力100', () => {
+    it('自分S=50 / 相手S=200 → 威力101', () => {
       expect(resolveBasePower(ctx({
         move: gyroBall,
         attackerStats: makeStats(150, 100, 100, 100, 100, 50),
         defenderStats: makeStats(150, 100, 100, 100, 100, 200),
-      }))).toBe(100)
+      }))).toBe(101)
     })
 
     it('威力は150で頭打ちになる', () => {
@@ -208,6 +261,28 @@ describe('calculateDamage(...).basePower は共有リゾルバと一致する', 
     defenderWeight: 40.5,
     field: createDefaultBattleField(),
   }
+
+  it.each(['めんえき', 'あついしぼう', 'くいしんぼう'])(
+    'レジエレキのエレキボール → カビゴン（%s）', defenderAbility => {
+      const result = calculateDamage({
+        ...baseInput, move: MoveRepository.findByName('エレキボール') as MoveData,
+        attackerTypes: ['でんき'], attackerAbility: 'トランジスタ',
+        attackerStats: makeStats(155, 120, 70, 120, 70, 220),
+        defenderTypes: ['ノーマル'], defenderAbility,
+        defenderStats: makeStats(235, 130, 85, 85, 130, 50),
+      })
+      expect(result.basePower).toBe(150)
+      expect([result.min, result.max]).toEqual([102, 121])
+    })
+
+  it('ヒートスタンプはヘヴィメタル適用後の体重比で判定', () => {
+    const result = calculateDamage({
+      ...baseInput, move: MoveRepository.findByName('ヒートスタンプ') as MoveData,
+      attackerAbility: 'ヘヴィメタル', attackerWeight: 100, defenderWeight: 50,
+    })
+    expect(result.basePower).toBe(100)
+    expect(result.min).toBeGreaterThan(0)
+  })
 
   function sharedPower(move: MoveData): number {
     return resolveBasePower({

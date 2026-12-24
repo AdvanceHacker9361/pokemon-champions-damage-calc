@@ -1,3 +1,4 @@
+import { swapStores } from '../store/swapStores'
 import { useEffect, useCallback } from 'react'
 import { useAttackerStore, useDefenderStore } from '@/presentation/store/pokemonStore'
 import { useAttackerTabsStore, useDefenderTabsStore } from '@/presentation/store/pokemonTabsStore'
@@ -12,53 +13,6 @@ import { FieldStateBar } from '@/presentation/components/field/FieldStateBar'
 import { useDamageCalc } from '@/presentation/hooks/useDamageCalc'
 import { useDefenderMaxHp } from '@/presentation/hooks/useDefenderMaxHp'
 import { useKeyboardShortcuts } from '@/presentation/hooks/useKeyboardShortcuts'
-
-/** 攻守交代 */
-function swapStores() {
-  const a = useAttackerStore.getState()
-  const d = useDefenderStore.getState()
-
-  const pick = (s: typeof a) => ({
-    pokemonId: s.pokemonId,
-    pokemonName: s.pokemonName,
-    statNatures: s.statNatures,
-    sp: s.sp,
-    abilityName: s.abilityName,
-    itemName: s.itemName,
-    isMega: s.isMega,
-    canMega: s.canMega,
-    availableMegas: s.availableMegas,
-    megaKey: s.megaKey,
-    isBlade: s.isBlade,
-    isMighty: s.isMighty,
-    ranks: s.ranks,
-    status: s.status,
-    abilityActivated: s.abilityActivated,
-    proteanType: s.proteanType,
-    proteanStab: s.proteanStab,
-    moves: s.moves,
-    movePowers: s.movePowers,
-    supremeOverlordBoost: s.supremeOverlordBoost,
-    focusEnergyActive: s.focusEnergyActive,
-    chargeActive: s.chargeActive,
-    metronomeMultiplier: s.metronomeMultiplier,
-    grounded: s.grounded,
-    glaiveRushVulnerable: s.glaiveRushVulnerable,
-    roostActive: s.roostActive,
-    burnedUp: s.burnedUp,
-    doubleShocked: s.doubleShocked,
-    battleBondTriggered: s.battleBondTriggered,
-    battleBondApplied: s.battleBondApplied,
-    flashFireBoosted: s.flashFireBoosted,
-    baseStats: s.baseStats,
-    types: s.types,
-    weight: s.weight,
-    effectiveAbility: s.effectiveAbility,
-  })
-
-  useAttackerStore.setState(pick(d))
-  useDefenderStore.setState(pick(a))
-}
 
 /** 初期ポケモン設定 */
 function initDefaults() {

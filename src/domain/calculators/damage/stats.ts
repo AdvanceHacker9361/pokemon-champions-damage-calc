@@ -1,45 +1,11 @@
-import type { ComputedStats, Weather, TypeName } from '@/domain/models/Pokemon'
-import type { BattleField } from '@/domain/models/BattleField'
 import { resolveSpecialMove } from '@/domain/calculators/SpecialMoveCalc'
 import type { DamageCalcInput } from './input'
 import { isMoldBreaker, isFlashFireBoostActive } from './abilities'
 import { pokeRound, applyModifier4096, chainModifiers } from './modifiers'
+import type { TypeName } from '@/domain/models/Pokemon'
+import { isParadoxAbilityActive, resolveParadoxBoostStat, type BoostableStat } from './paradox'
 
-/** ステータス別補正（わざわい系・こだいかっせい等）の対象となる実数値キー */
-export type BoostableStat = 'atk' | 'def' | 'spa' | 'spd'
-
-/**
- * こだいかっせい/クォークチャージで強化されるステータス。
- * ランク補正前の実数値で最も高いもの（同値は こうげき > ぼうぎょ > とくこう > とくぼう > すばやさ の優先）
- */
-export function resolveParadoxBoostStat(stats: ComputedStats): BoostableStat | 'spe' {
-  const order: (BoostableStat | 'spe')[] = ['atk', 'def', 'spa', 'spd', 'spe']
-  let best = order[0]
-  for (const k of order) {
-    if (stats[k] > stats[best]) best = k
-  }
-  return best
-}
-
-/**
- * こだいかっせい/クォークチャージの発動判定。
- * 手動トグル・ブーストエナジー所持・（こだいかっせい=晴れ / クォークチャージ=エレキフィールド）のいずれかで発動
- */
-function isParadoxAbilityActive(
-  ability: string,
-  activated: boolean | undefined,
-  item: string | null,
-  effectiveWeather: Weather | null,
-  terrain: BattleField['terrain'],
-): boolean {
-  if (ability === 'こだいかっせい') {
-    return activated === true || item === 'ブーストエナジー' || effectiveWeather === 'はれ'
-  }
-  if (ability === 'クォークチャージ') {
-    return activated === true || item === 'ブーストエナジー' || terrain === 'エレキ'
-  }
-  return false
-}
+export { resolveParadoxBoostStat, type BoostableStat } from './paradox'
 
 /** わざわい系: 「他のポケモン」の該当ステータスを 0.75 倍にする特性（かたやぶりで貫通不可） */
 const RUIN_ABILITY_BY_STAT: Record<BoostableStat, string> = {
@@ -97,6 +63,8 @@ function resolveAtk(input: DamageCalcInput, resolvedMoveType: TypeName, override
   // 攻撃段階の補正（Showdown の onModifyAtk / onModifySpA → chainModify）。
   // @smogon/calc `calculateAtModsSMSSSV` と同じ順序で列挙し、1 回だけ連結して丸める
   const atMods: number[] = []
+  if (attackerAbility === 'スロースタート' && input.attackerAbilityActivated &&
+      atkOwner === 'attacker' && atkStat === 'atk' && move.category === '物理') atMods.push(2048)
   // 特性の天候判定は実際の場の天候を使う（メガソーラーは持ち主の「技」にだけ晴れを適用する）
   const fieldWeather = input.field.weather
   if (attackerAbility === 'サンパワー' && fieldWeather === 'はれ' && move.category === '特殊') {

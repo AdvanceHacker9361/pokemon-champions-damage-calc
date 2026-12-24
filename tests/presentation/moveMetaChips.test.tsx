@@ -22,6 +22,8 @@ describe('getPowerLabel', () => {
   })
 
   it('ヘビーボンバー / ジャイロボール / くさむすび も文脈なしでは「威力可変」', () => {
+    expect(getPowerLabel(findMove('エレキボール'))).toBe('威力可変')
+    expect(getPowerLabel(findMove('ヒートスタンプ'))).toBe('威力可変')
     expect(getPowerLabel(findMove('ヘビーボンバー'))).toBe('威力可変')
     expect(getPowerLabel(findMove('ジャイロボール'))).toBe('威力可変')
     expect(getPowerLabel(findMove('くさむすび'))).toBe('威力可変')

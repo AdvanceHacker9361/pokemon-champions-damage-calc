@@ -17,7 +17,7 @@ export function createHitTransitions(state: BattleState) {
   ): void {
     const incoming = ev.kind === 'incoming'
     const targetSub = incoming ? aSub : dSub
-    const hitSub = targetSub > 0 && !ev.bypassSubstitute
+    const hitSub = targetSub > 0 && (!ev.bypassSubstitute || (ev.kind !== 'multiHit' && !!ev.damageRule))
     const dealt = Math.min(r, hitSub ? targetSub : incoming ? a : d)
     if (hitSub) {
       if (incoming) aSub -= dealt
@@ -32,7 +32,8 @@ export function createHitTransitions(state: BattleState) {
     const userMax = incoming ? defenderMaxHp : attackerMaxHp
     const heal = ev.drain ? calcDrainHeal(dealt, ev.drain, ev.drainBoosted) : 0
     const recoil = ev.recoil ? calcRecoilDamage(dealt, ev.recoil) : 0
-    const after = Math.min(userMax, userHp + heal) - recoil
+    const sacrifice = ev.kind !== 'multiHit' && ev.damageRule?.type === 'user-hp' && r > 0
+    const after = sacrifice ? 0 : Math.min(userMax, userHp + heal) - recoil
     const bodyDamage = hitSub ? 0 : dealt
     const na = incoming ? a - bodyDamage : after
     const nd = incoming ? after : d - bodyDamage
@@ -44,7 +45,7 @@ export function createHitTransitions(state: BattleState) {
       if (ta.hp <= 0) outcome.bothFaint += mass
       else outcome.koProb += mass
     } else if (ta.hp <= 0) recordAttackerFaint(td.hp, mass)
-    else sink(ta.hp, td.hp, td.state, ta.state, dSub, aSub, mass)
+    else sink(ta.hp, td.hp, td.state, ta.state, dSub, aSub, mass, ev.trackDamage ? bodyDamage : 0)
   }
 
   /**
@@ -63,7 +64,7 @@ export function createHitTransitions(state: BattleState) {
       if (f <= 0) return
       for (const [key, q] of m) {
         const st = dec(key)
-        sink(st.a, st.d, st.dState, st.aState, st.dSub, st.aSub, q * f)
+        sink(st.a, st.d, st.dState, st.aState, st.dSub, st.aSub, q * f, st.received)
       }
     }
     let cur = src

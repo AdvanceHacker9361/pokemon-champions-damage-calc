@@ -8,6 +8,8 @@ interface FieldStore {
   isLightScreen: boolean
   isAuroraVeil: boolean
   isTrickRoom: boolean
+  isAttackerTailwind: boolean
+  isDefenderTailwind: boolean
   isGravity: boolean
 
   setWeather: (w: Weather) => void
@@ -16,6 +18,8 @@ interface FieldStore {
   setLightScreen: (v: boolean) => void
   setAuroraVeil: (v: boolean) => void
   setTrickRoom: (v: boolean) => void
+  setAttackerTailwind: (v: boolean) => void
+  setDefenderTailwind: (v: boolean) => void
   setGravity: (v: boolean) => void
 }
 
@@ -26,6 +30,8 @@ export const useFieldStore = create<FieldStore>(set => ({
   isLightScreen: false,
   isAuroraVeil: false,
   isTrickRoom: false,
+  isAttackerTailwind: false,
+  isDefenderTailwind: false,
   isGravity: false,
 
   setWeather: (weather) => set({ weather }),
@@ -34,5 +40,7 @@ export const useFieldStore = create<FieldStore>(set => ({
   setLightScreen: (isLightScreen) => set({ isLightScreen }),
   setAuroraVeil: (isAuroraVeil) => set({ isAuroraVeil }),
   setTrickRoom: (isTrickRoom) => set({ isTrickRoom }),
+  setAttackerTailwind: (isAttackerTailwind) => set({ isAttackerTailwind }),
+  setDefenderTailwind: (isDefenderTailwind) => set({ isDefenderTailwind }),
   setGravity: (isGravity) => set({ isGravity }),
 }))

@@ -100,7 +100,7 @@ export function useAccumulatedDamage(defenderMaxHp: number): AccumulatedDamage {
     // 常時効果（手動 + 持ち物・状態異常からの導出）は攻撃側HPも動かしうるため、
     // 1件でもあれば統合パスを使う
     const seqResult = seq.result
-    if ((seq.showSequence || effectivePassives.length > 0)
+    if ((attackEvents.some(e => e.damageRule) || seq.showSequence || effectivePassives.length > 0)
         && seqResult !== null && seq.defenderMaxHp === defenderMaxHp) {
       const critRun: BattleSequenceResult = seq.critResult ?? seqResult
       return finalize(

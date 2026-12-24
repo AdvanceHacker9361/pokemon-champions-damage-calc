@@ -53,7 +53,9 @@ function useStrongestMove() {
     const isParentalBond = attackerAbility === 'おやこあい'
     const isDisguiseIntact = defenderAbility === 'ばけのかわ' && defenderAbilityActivated
     const variableMultiHitDist = getVariableMultiHitDist(attackerAbility, attackerItem)
-    const summaries = results.map(r => ({
+    const eligible = results.filter(r => r.result.max > 0 && r.outcome?.kind !== 'ohko')
+    const summaries = (eligible.length ? eligible : results.filter(r => r.outcome?.kind === 'ohko')).map(r => ({
+      outcome: r.outcome,
       moveName: r.moveName,
       summary: computeMoveDisplaySummary({
         result: r.result,
@@ -61,9 +63,11 @@ function useStrongestMove() {
         perHitResults: r.perHitResults,
         weakArmorPerHitResults: r.weakArmorPerHitResults,
         weakArmorVariableRawResults: r.weakArmorVariableRawResults,
-        multiHit: MoveRepository.findByName(r.moveName)?.multiHit,
-        isParentalBond,
-        isDisguiseIntact,
+        multiHit: r.moveName === 'ふくろだたき' && r.perHitResults
+          ? { type: 'escalating', powers: r.perHitResults.map(h => h.basePower) }
+          : MoveRepository.findByName(r.moveName)?.multiHit,
+        isParentalBond: isParentalBond && !r.result.damageRule && r.moveName !== 'ふくろだたき',
+        isDisguiseIntact: isDisguiseIntact && !r.result.damageRule,
         variableMultiHitDist,
       }),
     }))
@@ -146,6 +150,8 @@ function DesktopBarBody() {
           <span className={koVisual.pillClass} aria-label={`累積の撃破判定 ${probText(accum.combinedProb)}`}>
             {probText(accum.combinedProb)}
           </span>
+          {events.some(e => e.kind === 'attack' && e.damageRule?.type === 'ohko') &&
+            <span className="text-[11px] text-fg-muted">一撃必殺は命中率込み</span>}
           {critAffects && (
             <span className="whitespace-nowrap text-xs tabular-nums text-warning">
               急所込み <span className="font-bold">{probText(accum.combinedProbWithCrit)}</span>
@@ -196,7 +202,10 @@ function MobileBarBody({ onSwap }: { onSwap: () => void }) {
     const v = resolveKoVisual({ koProbability: accum.combinedProb })
     main = (
       <>
-        <span className="shrink-0 text-xs text-fg-muted">累積({events.length}件):</span>
+        <span className="shrink-0 text-[11px] text-fg-muted">
+          {events.some(e => e.kind === 'attack' && e.damageRule?.type === 'ohko')
+            ? '一撃必殺は命中率込み' : '累積(' + events.length + '件):'}
+        </span>
         <span className="shrink-0 text-sm font-bold tabular-nums text-fg">{accum.totalMin}〜{accum.totalMax}</span>
         <span className={`shrink-0 ${v.pillClass}`}>{probText(accum.combinedProb)}</span>
       </>
@@ -208,14 +217,18 @@ function MobileBarBody({ onSwap }: { onSwap: () => void }) {
     )
   } else if (strongest) {
     const v = resolveKoVisual(strongest.summary.koResult)
-    main = (
+    main = strongest.outcome?.kind === 'ohko'
+      ? <span className="text-xs text-fg">命中時 確定1発・撃破率{strongest.outcome.hitChance * 100}%</span>
+      : (
       <>
         <span className="shrink-0 text-xs text-fg-muted">最大:</span>
         <span className="min-w-[2.5rem] flex-1 truncate text-xs font-medium text-fg">{strongest.moveName}</span>
         <span className="shrink-0 text-sm font-bold tabular-nums text-fg">
-          {strongest.summary.min}〜{strongest.summary.max}
+          {strongest.summary.min}{strongest.outcome?.kind !== 'rule' && '〜' + strongest.summary.max}
         </span>
-        <span className={`shrink-0 ${v.pillClass}`}>{koLabelText(strongest.summary.koResult, !!strongest.summary.variableSummary && strongest.summary.disguiseFlatDmg === 0)}</span>
+        <span className={`shrink-0 ${v.pillClass}`}>{
+          strongest.outcome?.kind === 'rule' && strongest.summary.koResult.type === 'no-ko'
+            ? '1発では倒せない' : koLabelText(strongest.summary.koResult, !!strongest.summary.variableSummary && strongest.summary.disguiseFlatDmg === 0)}</span>
       </>
     )
     jump = (

@@ -51,6 +51,7 @@ export function createResults(state: BattleState) {
     if (hasSubstitute) {
       step.substitute = { defender: subD, attacker: subA }
     }
+    if (state.stats.ruleDamage) step.ruleDamage = state.stats.ruleDamage
     steps.push(step)
     Object.assign(state.stats, newStepStats())
   }

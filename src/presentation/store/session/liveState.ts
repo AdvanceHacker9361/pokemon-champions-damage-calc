@@ -69,6 +69,8 @@ export function snapshotLiveState(): SessionSnapshot {
       isLightScreen: field.isLightScreen,
       isAuroraVeil: field.isAuroraVeil,
       isTrickRoom: field.isTrickRoom,
+      isAttackerTailwind: field.isAttackerTailwind,
+      isDefenderTailwind: field.isDefenderTailwind,
       isGravity: field.isGravity,
     },
     progression: cloneProgressionSnapshot({
@@ -95,7 +97,7 @@ export function snapshotLiveState(): SessionSnapshot {
 export function restoreState(snap: SessionSnapshot): void {
   useAttackerStore.setState(refreshDerivedFields(clonePokemonSnapshot(snap.attacker)))
   useDefenderStore.setState(refreshDerivedFields(clonePokemonSnapshot(snap.defender)))
-  useFieldStore.setState({ ...snap.field })
+  useFieldStore.setState({ isAttackerTailwind: false, isDefenderTailwind: false, ...snap.field })
   const progression = migrateProgressionSnapshot(cloneProgressionSnapshot(snap.progression))
   // 旧フィールド（constDmg / constRec / poisonTurns）はライブストアに存在しないため明示的に取捨する
   useProgressionStore.setState({

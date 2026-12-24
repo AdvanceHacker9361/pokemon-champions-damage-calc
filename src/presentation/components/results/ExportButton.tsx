@@ -1,3 +1,4 @@
+import { describeOutcome } from './describeOutcome'
 import { useState } from 'react'
 import type { MoveResult } from '@/presentation/store/resultStore'
 import type { KoResult } from '@/domain/models/DamageResult'
@@ -20,7 +21,9 @@ export function ExportButton({ results, attackerName, defenderName }: ExportButt
   function buildText(): string {
     const header = `${attackerName} → ${defenderName}`
     const divider = '─'.repeat(Math.max(header.length * 2, 30))
-    const lines = results.map(({ moveName, result }) => {
+    const lines = results.map(({ moveName, result, outcome }) => {
+      const info = describeOutcome(result, outcome)
+      if (info) return [moveName, info.value, info.title, info.hint].filter(Boolean).join(' ')
       const range = `${result.min}〜${result.max}`
       const pct = `(${result.percentMin.toFixed(1)}〜${result.percentMax.toFixed(1)}%)`
       const ko = formatKo(result.koResult)

@@ -23,8 +23,9 @@ export function AbilityConditionSection({ store, label }: AbilityConditionSectio
             <label className="label block mb-1">特性条件</label>
             <button
               type="button"
+              aria-pressed={store.abilityActivated}
               onClick={() => store.setAbilityActivated(!store.abilityActivated)}
-              className={`text-xs px-2 py-0.5 rounded border transition-colors ${
+              className={`min-h-8 sm:min-h-7 text-xs px-2 py-0.5 rounded border transition-colors ${
                 store.abilityActivated
                   ? 'bg-accent-bg text-accent border-accent-border'
                   : 'text-fg-muted border-edge hover:bg-surface-3'
@@ -34,6 +35,8 @@ export function AbilityConditionSection({ store, label }: AbilityConditionSectio
                 ? `✓ ${abilityConditionLabel}`
                 : abilityConditionLabel}
             </button>
+            {store.effectiveAbility === 'かるわざ' && store.abilityActivated && store.itemName && store.itemName !== 'なし' &&
+              <p className="text-[11px] text-fg-muted">持ち物の効果も計算に入っています。失った後なら持ち物を「なし」に</p>}
           </div>
           {/* へんげんじざい / リベロ: 発動中かつ防御側（または攻撃側でタイプ選択を指定する場合）にタイプピッカーを表示 */}
           {isProteanLike(store.effectiveAbility) && store.abilityActivated && label === '防御側' && (

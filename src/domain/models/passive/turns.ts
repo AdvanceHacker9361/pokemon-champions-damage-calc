@@ -9,6 +9,9 @@ export interface TurnEventLike {
   id: string
   kind: string
   usages?: number
+  damageRule?: { type: string }
+  receivedDamage?: number | null
+  side?: 'attacker' | 'defender'
   /** incoming の技が未選択なら null。攻撃後の効果を保留する。 */
   moveName?: string | null
   /**
@@ -35,21 +38,38 @@ export function isTurnStartKind(kind: string): boolean {
   return kind === 'attack' || kind === 'setupTurn' || kind === 'substitute'
 }
 
-/**
- * 各イベントのターン範囲を計算する。
- * attack(usages=3) が最初にあれば startTurn=1, endTurn=3。続く incoming は 3/3。
- * その後の setupTurn は 4/4。先頭の defenderConst などは 0/0。
- */
+/** 手動上書きのない反射技と、その使用者が直前に受けた攻撃を対応付ける。 */
+export function resolveReflectSources(events: TurnEventLike[]) {
+  const sources = new Map<string, TurnEventLike>()
+  let last: TurnEventLike | undefined
+  for (const ev of events) {
+    if (ev.kind === 'setupTurn' || ev.kind === 'substitute') {
+      if (last?.kind === 'incoming' ? ev.side !== 'defender' : ev.side !== 'attacker') last = undefined
+      continue
+    }
+    if (ev.kind !== 'attack' && ev.kind !== 'incoming') continue
+    const reflect = ev.kind === 'attack' ? ev.damageRule?.type === 'reflect'
+      : ['カウンター', 'ミラーコート', 'メタルバースト', 'ほうふく'].includes(ev.moveName ?? '')
+    if (reflect && ev.receivedDamage == null && last && last.kind !== ev.kind &&
+        (last.kind === 'attack' || last.moveName)) sources.set(ev.id, last)
+    last = ev
+  }
+  return sources
+}
+
+/** 自動参照する与ダメの反射技は、参照元の被ダメと同じターンに置く。 */
 export function computeTurnRanges(events: TurnEventLike[]): TurnRange[] {
+  const sources = resolveReflectSources(events)
+  const starts = new Set([...sources.values()].filter(e => e.kind === 'incoming').map(e => e.id))
   let turn = 0
   const out: TurnRange[] = []
   for (const ev of events) {
-    if (ev.kind === 'attack') {
+    if (ev.kind === 'attack' && !sources.has(ev.id)) {
       const n = Math.max(1, ev.usages ?? 1)
       const startTurn = turn + 1
       turn += n
       out.push({ eventId: ev.id, startTurn, endTurn: turn, startsTurn: true })
-    } else if (isTurnStartKind(ev.kind)) {
+    } else if (starts.has(ev.id) || (isTurnStartKind(ev.kind) && !sources.has(ev.id))) {
       // みがわりは補助技ターンと同じく 1 ターンを開始する
       turn += 1
       out.push({ eventId: ev.id, startTurn: turn, endTurn: turn, startsTurn: true })

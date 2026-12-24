@@ -1,3 +1,4 @@
+import { cloneMoveInputs } from '@/domain/models/MoveInput'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { BaseStats, StatKey, StatusCondition, TypeName } from '@/domain/models/Pokemon'
@@ -40,6 +41,7 @@ const STATUS_VALUES: StatusCondition[] = ['やけど', 'まひ', 'どく', 'も�
  */
 export function normalizeBuildSnapshot(source: PokemonSnapshot): PokemonSnapshot {
   const cloned = clonePokemonSnapshot(source)
+  cloned.moveInputs = cloneMoveInputs()
   const derived = resolveDerivedFields(cloned)
   const base: PokemonSnapshot = derived ? { ...cloned, ...derived } : cloned
 
@@ -186,6 +188,7 @@ function coerceSnapshot(raw: unknown): PokemonSnapshot {
     proteanType,
     proteanStab: asBool(r.proteanStab, true),
     moves: coerceMoves(r.moves),
+    moveInputs: cloneMoveInputs(),
     movePowers: coerceMovePowers(r.movePowers),
     supremeOverlordBoost: (asIntOrNull(r.supremeOverlordBoost, 0, 2) ?? 0) as 0 | 1 | 2,
     focusEnergyActive: asBool(r.focusEnergyActive, false),

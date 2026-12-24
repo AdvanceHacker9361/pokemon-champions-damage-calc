@@ -35,6 +35,7 @@ export function FieldStateBar() {
     { key: 'isLightScreen', label: 'ひかりのかべ', value: field.isLightScreen, set: field.setLightScreen },
     { key: 'isAuroraVeil', label: 'オーロラベール', value: field.isAuroraVeil, set: field.setAuroraVeil },
   ]
+  const tailwindHint = 'その側のすばやさ2倍（エレキボール・ジャイロボールの威力に影響）'
   const rooms = [
     {
       key: 'isGravity', label: 'じゅうりょく', value: field.isGravity, set: field.setGravity,
@@ -44,6 +45,8 @@ export function FieldStateBar() {
       key: 'isTrickRoom', label: 'トリックルーム', value: field.isTrickRoom, set: field.setTrickRoom,
       hint: '素早さ順が逆転する場の状態',
     },
+    { key: 'isDefenderTailwind', label: 'おいかぜ（防御側）', value: field.isDefenderTailwind, set: field.setDefenderTailwind, hint: tailwindHint },
+    { key: 'isAttackerTailwind', label: 'おいかぜ（攻撃側）', value: field.isAttackerTailwind, set: field.setAttackerTailwind, hint: tailwindHint },
   ]
 
   // 有効な項目（チップ表示用）。clear は各項目の解除操作
@@ -169,6 +172,7 @@ export function FieldStateBar() {
                   </button>
                 ))}
               </div>
+              {(field.isAttackerTailwind || field.isDefenderTailwind) && <p className="text-[11px] text-fg-muted">{tailwindHint}</p>}
             </div>
           </div>
 

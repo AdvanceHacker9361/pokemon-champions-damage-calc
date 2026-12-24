@@ -66,7 +66,7 @@ export function AccumExportButton() {
   const attackerMaxHp = attackerBaseHp > 0 ? calculateHP(attackerBaseHp, attackerSpHp) : 0
   const accum = useAccumulatedDamage(defenderMaxHp)
   // きのみ発動行（時系列の行と同じ内容を、発動したイベントの直後に出力）
-  const { berryRowsByEventId, substituteRowsByEventId } = useBattleSequence()
+  const { berryRowsByEventId, substituteRowsByEventId, resolved } = useBattleSequence()
   // きょけんとつげき後の自動補正（フック・時系列UIと同一の純粋関数）
   const glaiveScales = resolveGlaiveRushDoubling(events, {
     initialAttackerVulnerable: attackerGlaiveRush,
@@ -89,6 +89,12 @@ export function AccumExportButton() {
     pushBerryLines(BERRY_ROWS_START_KEY)
 
     for (const ev of events) {
+      const row = resolved.find(r => r.event.id === ev.id)
+      if (row?.ruleText) {
+        lines.push([row.label, row.ruleText, row.ruleHint].filter(Boolean).join(' '))
+        pushBerryLines(ev.id)
+        continue
+      }
       switch (ev.kind) {
         case 'attack': {
           const glaive = glaiveRushScaleOf(glaiveScales, ev.id)
@@ -136,7 +142,8 @@ export function AccumExportButton() {
 
     lines.push('─'.repeat(30))
     lines.push(`合計: ${accum.totalMin}〜${accum.totalMax} (${accum.totalMinPct.toFixed(1)}〜${accum.totalMaxPct.toFixed(1)}%)`)
-    lines.push(`撃破率: ${formatProb(accum.combinedProb)}`)
+    lines.push('撃破率: ' + formatProb(accum.combinedProb))
+    if (resolved.some(r => r.rule?.type === 'ohko')) lines.push('一撃必殺は命中率込み')
 
     const critAffects = Math.abs(accum.combinedProbWithCrit - accum.combinedProb) > 1e-6
     if (critAffects) {

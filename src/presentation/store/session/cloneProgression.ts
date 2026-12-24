@@ -18,6 +18,7 @@ function cloneProgressionEvent(ev: ProgressionEvent): ProgressionEvent {
   if (ev.kind === 'attack') {
     return {
       ...ev,
+      ...(ev.damageRule && { damageRule: { ...ev.damageRule } }),
       rolls: [...ev.rolls],
       rawRolls: [...ev.rawRolls],
       critRolls: [...ev.critRolls],
