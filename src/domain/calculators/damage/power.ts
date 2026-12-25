@@ -1,4 +1,4 @@
-import { resolveBasePower } from '@/domain/calculators/MovePowerResolution'
+import { resolveBasePower, resolveDisplayBasePower, terrainWeatherBasePowerMod } from '@/domain/calculators/MovePowerResolution'
 import { resolveSkinType } from '@/domain/calculators/MoveResolution'
 import { getItemTypeBoost } from '@/domain/constants/itemTypeBoost'
 import type { DamageCalcInput } from './input'
@@ -11,7 +11,7 @@ import { resolveInputAttackerGrounded } from './matchup'
  * 技の基本威力を解決（特殊技を含む）。
  * 共有実装 `MovePowerResolution.resolveBasePower` に委譲し、UI 表示と同じ値を返す。
  */
-export function resolveInputBasePower(input: DamageCalcInput): number {
+export function resolveInputBasePower(input: DamageCalcInput, ctx?: Pick<PowerContext, 'defenderGrounded'>): number {
   return resolveBasePower({
     ...input,
     isAttackerTailwind: input.field.isAttackerTailwind,
@@ -19,6 +19,22 @@ export function resolveInputBasePower(input: DamageCalcInput): number {
     weather: input.field.weather,
     terrain: input.field.terrain,
     attackerGrounded: resolveInputAttackerGrounded(input),
+    defenderGrounded: ctx?.defenderGrounded,
+  })
+}
+
+/**
+ * UI の威力バッジ用の威力（ワイドフォース サイコフィールド下 120 など、技自身の倍率を反映）。
+ */
+export function resolveInputDisplayBasePower(input: DamageCalcInput, ctx: PowerContext): number {
+  return resolveDisplayBasePower({
+    ...input,
+    isAttackerTailwind: input.field.isAttackerTailwind,
+    isDefenderTailwind: input.field.isDefenderTailwind,
+    weather: input.field.weather,
+    terrain: input.field.terrain,
+    attackerGrounded: resolveInputAttackerGrounded(input),
+    defenderGrounded: ctx.defenderGrounded,
   })
 }
 
@@ -36,6 +52,15 @@ function collectBasePowerMods(input: DamageCalcInput, basePower: number, ctx: Po
 
   // Gのちから: じゅうりょく中は威力1.5倍（技自身の onBasePower）
   if (move.special === 'grav-apple' && field.isGravity) mods.push(6144)
+
+  // ワイドフォース / ミストバースト（×1.5）・ソーラービーム / ソーラーブレード（悪天候 ×0.5）
+  const terrainWeatherMod = terrainWeatherBasePowerMod({
+    ...input,
+    weather: field.weather,
+    terrain: field.terrain,
+    attackerGrounded: ctx.attackerGrounded,
+  })
+  if (terrainWeatherMod !== 4096) mods.push(terrainWeatherMod)
 
   // フィールド: 強化は使用者が接地 / 軽減は受ける側が接地（Gen 8+ は 5325/4096 ≒ 1.3倍）
   if (ctx.attackerGrounded) {

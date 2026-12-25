@@ -1,7 +1,7 @@
 import type { TypeName } from '@/domain/models/Pokemon'
 import type { MoveData } from '@/domain/models/Move'
 import { getTypeEffectiveness } from '@/domain/constants/typeChart'
-import { isLevitateLikeAbility, isTerrainPulseActive, resolveAttackerGrounded, resolveWeatherAwareMoveType } from '@/domain/calculators/MoveResolution'
+import { isLevitateLikeAbility, isTerrainPulseActive, resolveAttackerGrounded, resolveDefenderGroundedForTerrain, resolveWeatherAwareMoveType } from '@/domain/calculators/MoveResolution'
 import type { DamageCalcInput } from './input'
 import { isMoldBreaker, isProteanLike } from './abilities'
 
@@ -124,11 +124,13 @@ export function resolveMatchup(input: DamageCalcInput): Matchup {
   // フィールドの軽減（ミストのドラゴン・グラスのじしん系）は受ける側の接地が条件
   // （ひこう/ふゆう/ふうせんは非接地。かたやぶり系の技の間は ふゆう が無視されるため接地扱い:
   //   Showdown `Pokemon#isGrounded` の `!this.battle.suppressingAbility(this)`）
-  const defenderGroundedForTerrain = grounded || resolveAttackerGrounded({
+  const defenderGroundedForTerrain = resolveDefenderGroundedForTerrain({
     types: effectiveDefenderTypes,
-    ability: isMoldBreaker(attackerAbility) ? '' : defenderAbility,
+    ability: defenderAbility,
     item: input.defenderItem,
+    grounded: input.defenderGrounded,
     isGravity: field.isGravity,
+    attackerAbility,
   })
 
   // 接地中はひこうタイプのじめん無効化を解除（他タイプの相性は維持）

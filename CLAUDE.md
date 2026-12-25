@@ -3,7 +3,7 @@
 ## プロジェクト概要
 
 ポケモンチャンピオンズ向けダメージ計算機（React + TypeScript + Vite）。  
-GitHub Pages でホスティング、PWA 対応。現在バージョン: **5.0.2**
+GitHub Pages でホスティング、PWA 対応。現在バージョン: **5.0.3**
 
 - 本番 URL: `https://advancehacker9361.github.io/pokemon-champions-damage-calc/`
 - リポジトリ: `advancehacker9361/pokemon-champions-damage-calc`
@@ -801,6 +801,12 @@ src/
 
 #### テスト
 - `BattleSequenceCalc.test.ts` に3件追加（1D primitive `calcCombinedKoProbability` との一致 / `extractDefenderDamageDistribution` / `attackerHp` 指定痛み分け）
+
+### V5.0.3: フィールド・天候依存の威力変動技の修正（2026-12-25）
+
+- ワイドフォース（サイコ・使用者接地 ×1.5）とミストバースト（ミスト・使用者接地 ×1.5）は威力段階の 6144、ソーラービーム / ソーラーブレード（あめ・すなあらし・ゆき ×0.5、メガソーラー除外）は 2048 として `terrainWeatherBasePowerMod` で他の威力補正と連結する。
+- ライジングボルトはエレキフィールドかつ受ける側接地で基本威力 140。威力選択より場の条件を優先する。受ける側の接地は `resolveDefenderGroundedForTerrain` で判定する。
+- 表示威力は `resolveDisplayBasePower`（`result.basePower`）で倍率反映後の値を返す。アイアンローラーはフィールドなしで `failed`。
 
 ### V5.0.2: 威力未設定技・すばやさ・体重依存技の修正（2026-12-24）
 
