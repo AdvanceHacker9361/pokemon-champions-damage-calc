@@ -4,7 +4,8 @@ import { calcKoProbability } from '@/domain/calculators/KoProbabilityCalc'
 import { calcRollPercent } from '@/domain/models/DamageResult'
 import type { DamageCalcInput } from './damage/input'
 import { resolveStats } from './damage/stats'
-import { resolveInputBasePower, resolvePower } from './damage/power'
+import { resolveInputBasePower, resolveInputDisplayBasePower, resolvePower } from './damage/power'
+import { isSteelRollerFailed } from './MovePowerResolution'
 import { resolveMatchup } from './damage/matchup'
 import { zeroRolls, calculateRolls } from './damage/rolls'
 
@@ -13,7 +14,7 @@ export { isMoldBreaker, isFlashFireBoostActive, isProteanLike, isProtectPiercing
 export { chainModifiers } from './damage/modifiers'
 export type { BoostableStat } from './damage/stats'
 export { resolveParadoxBoostStat } from './damage/stats'
-export { resolveInputBasePower } from './damage/power'
+export { resolveInputBasePower, resolveInputDisplayBasePower } from './damage/power'
 export { resolveMoveTypeEffectiveness } from './damage/matchup'
 export { wouldHalfBerryActivate } from './damage/finalModifiers'
 
@@ -35,8 +36,22 @@ export function calculateDamage(input: DamageCalcInput): DamageResult {
   const matchup = resolveMatchup(input)
   const rule = moveRule(input.move, input.attackerTypes.includes('こおり'))
   if (rule) return calculateRule(input, rule, matchup.immune)
-  const basePower = resolveInputBasePower(input)
+  const basePower = resolveInputBasePower(input, matchup)
+  const displayBasePower = resolveInputDisplayBasePower(input, matchup)
   const power = resolvePower(input, basePower, matchup)
+  // アイアンローラー: フィールドがないと失敗（タイプ無効が優先）
+  if (isSteelRollerFailed(input.move.name, input.field.terrain)) {
+    return {
+      outcome: matchup.immune
+        ? { kind: 'noEffect' as const }
+        : { kind: 'failed' as const, reason: 'フィールドがない' },
+      rolls: zeroRolls(), min: 0, max: 0,
+      defenderMaxHp: defenderStats.hp,
+      percentMin: 0, percentMax: 0,
+      koResult: { type: 'no-ko' },
+      basePower: displayBasePower,
+    }
+  }
   if (power === 0) {
     return {
       ...(input.move.special === 'fling' && {
@@ -49,7 +64,7 @@ export function calculateDamage(input: DamageCalcInput): DamageResult {
       defenderMaxHp: defenderStats.hp,
       percentMin: 0, percentMax: 0,
       koResult: { type: 'no-ko' },
-      basePower,
+      basePower: displayBasePower,
     }
   }
 
@@ -69,6 +84,6 @@ export function calculateDamage(input: DamageCalcInput): DamageResult {
     percentMin: calcRollPercent(min, defHp),
     percentMax: calcRollPercent(max, defHp),
     koResult: calcKoProbability(Array.from(effectiveRolls), defHp),
-    basePower,
+    basePower: displayBasePower,
   }
 }

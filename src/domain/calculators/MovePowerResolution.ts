@@ -1,5 +1,5 @@
 import type { SpecialMoveTag } from '@/domain/models/Move'
-import type { Weather } from '@/domain/models/Pokemon'
+import type { TerrainField, Weather } from '@/domain/models/Pokemon'
 import { resolveSpecialMove, type PowerConditions } from '@/domain/calculators/SpecialMoveCalc'
 import { isTerrainPulseActive, resolveEffectiveWeather } from '@/domain/calculators/MoveResolution'
 
@@ -8,6 +8,7 @@ import { isTerrainPulseActive, resolveEffectiveWeather } from '@/domain/calculat
  * ドメインの `MoveData` と JSON スキーマの `MoveRecord` の両方をそのまま渡せる形にしている。
  */
 export interface BasePowerMove {
+  name?: string
   power?: number | null
   special?: SpecialMoveTag | null
 }
@@ -17,6 +18,8 @@ export interface BasePowerContext extends PowerConditions {
   weather: Weather
   /** 使用者が接地しているか（省略時は接地扱い） */
   attackerGrounded?: boolean
+  /** 受ける側が接地しているか（ライジングボルト。省略時は接地扱い） */
+  defenderGrounded?: boolean
 }
 
 /**
@@ -28,6 +31,8 @@ export interface BasePowerContext extends PowerConditions {
  *
  * じゅうでん（×2）・メトロノーム・Gのちから（じゅうりょく×1.5）といった
  * 基本威力の「後」に掛かる倍率はここには含まれない。
+ * ワイドフォース・ミストバースト・ソーラービーム系の倍率も @smogon/calc と同じく
+ * 威力段階の補正（onBasePower, 4096 分率）として `damage/power.ts` で掛けるため、ここには含めない。
  */
 export function resolveBasePower(ctx: BasePowerContext): number {
   const { move } = ctx
@@ -58,5 +63,58 @@ export function resolveBasePower(ctx: BasePowerContext): number {
     return (move.power ?? 50) * 2
   }
 
+  // ライジングボルト: エレキフィールド中で受ける側が接地していれば威力2倍
+  // （@smogon/calc `case 'Rising Voltage'`: basePower = move.bp * 2）。
+  // 威力選択（70/140）より場の条件を優先し、選択値に関係なく 70 または 140 に決める。
+  if (move.name === 'ライジングボルト') {
+    return isRisingVoltageBoosted(ctx) ? 140 : 70
+  }
+
   return move.power ?? 0
+}
+
+/** ライジングボルトがエレキフィールドで威力2倍になるか */
+export function isRisingVoltageBoosted(ctx: BasePowerContext): boolean {
+  const { move } = ctx
+  if (move.name !== 'ライジングボルト') return false
+  return ctx.terrain === 'エレキ' && (ctx.defenderGrounded ?? true)
+}
+
+/**
+ * 威力段階（onBasePower）で掛かる、技自身のフィールド・天候依存の倍率。
+ * 4096 分率で返し、他の威力補正と連結して 1 回だけ丸める（@smogon/calc `calculateBPModsChampions`）。
+ *
+ * - ワイドフォース: サイコフィールド中で使用者が接地していれば ×1.5（6144）
+ * - ミストバースト: ミストフィールド中で使用者が接地していれば ×1.5（6144）
+ * - ソーラービーム / ソーラーブレード: あめ・すなあらし・ゆきで ×0.5（2048）。
+ *   使用者がメガソーラーなら半減しない
+ *
+ * 表示上の威力（@smogon/calc の `desc.moveBP`）は `resolveDisplayBasePower` で求める。
+ */
+export function terrainWeatherBasePowerMod(ctx: BasePowerContext): number {
+  const { move } = ctx
+  const attackerGrounded = ctx.attackerGrounded ?? true
+  if (move.name === 'ワイドフォース' && ctx.terrain === 'サイコ' && attackerGrounded) return 6144
+  if (move.name === 'ミストバースト' && ctx.terrain === 'ミスト' && attackerGrounded) return 6144
+  if ((move.name === 'ソーラービーム' || move.name === 'ソーラーブレード') &&
+      (ctx.weather === 'あめ' || ctx.weather === 'すなあらし' || ctx.weather === 'ゆき') &&
+      ctx.attackerAbility !== 'メガソーラー') {
+    return 2048
+  }
+  return 4096
+}
+
+/**
+ * UI の威力バッジに出す威力。基本威力に技自身のフィールド・天候倍率を掛けた値
+ * （ワイドフォース 80 → 120、ソーラーブレード 125 → 62.5 など）。
+ */
+export function resolveDisplayBasePower(ctx: BasePowerContext): number {
+  const base = resolveBasePower(ctx)
+  const mod = terrainWeatherBasePowerMod(ctx)
+  return mod === 4096 ? base : base * mod / 4096
+}
+
+/** アイアンローラー: フィールドがないと失敗する（@smogon/calc: `move.named('Steel Roller') && !field.terrain`） */
+export function isSteelRollerFailed(moveName: string, terrain: TerrainField | undefined): boolean {
+  return moveName === 'アイアンローラー' && !terrain
 }

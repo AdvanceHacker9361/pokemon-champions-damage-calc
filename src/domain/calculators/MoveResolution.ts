@@ -1,4 +1,5 @@
 import type { SpecialMoveTag } from '@/domain/models/Move'
+import { isMoldBreaker } from '@/domain/calculators/damage/abilities'
 import type { TerrainField, TypeName, Weather } from '@/domain/models/Pokemon'
 
 interface MoveResolutionInput {
@@ -65,6 +66,36 @@ export function resolveAttackerGrounded({
   if (isLevitateLikeAbility(ability)) return false
   if (item === 'ふうせん') return false
   return true
+}
+
+/**
+ * 技を受ける側が接地しているか（フィールドによる威力変化の判定用）。
+ * うちおとす等の接地状態・じゅうりょく・くろいてっきゅうで接地し、
+ * かたやぶり系の技の間は防御側の ふゆう系特性 を無視して接地扱いにする。
+ */
+export function resolveDefenderGroundedForTerrain({
+  types,
+  ability,
+  item,
+  grounded,
+  isGravity,
+  attackerAbility,
+}: {
+  types?: TypeName[]
+  ability?: string | null
+  item?: string | null
+  /** うちおとす等による接地状態 */
+  grounded?: boolean
+  isGravity?: boolean
+  attackerAbility?: string | null
+}): boolean {
+  if (grounded === true || isGravity === true || item === 'くろいてっきゅう') return true
+  return resolveAttackerGrounded({
+    types,
+    ability: isMoldBreaker(attackerAbility) ? '' : ability,
+    item,
+    isGravity,
+  })
 }
 
 /** だいちのはどう: フィールド → 変化後のタイプ（フィールドなしは null） */

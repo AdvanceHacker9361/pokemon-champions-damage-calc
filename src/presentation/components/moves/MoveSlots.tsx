@@ -9,9 +9,10 @@ import type { MoveRecord } from '@/data/schemas/types'
 import { MoveRepository } from '@/data/repositories/MoveRepository'
 import { calculateStats } from '@/application/usecases/CalculateStatsUseCase'
 import { effectiveSpeed, effectiveWeight, resolveReversalPower, type PowerConditions } from '@/domain/calculators/SpecialMoveCalc'
-import { resolveBasePower } from '@/domain/calculators/MovePowerResolution'
+import { resolveDisplayBasePower } from '@/domain/calculators/MovePowerResolution'
 import {
   resolveAttackerGrounded,
+  resolveDefenderGroundedForTerrain,
   resolveTerrainPulseType,
   resolveWeatherAwareMoveType,
 } from '@/domain/calculators/MoveResolution'
@@ -95,6 +96,8 @@ export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxH
   const weather = useFieldStore(s => s.weather)
   const terrain = useFieldStore(s => s.terrain)
   const isGravity = useFieldStore(s => s.isGravity)
+  const atkGroundedToggle = useAttackerStore(s => s.grounded)
+  const defGroundedToggle = useDefenderStore(s => s.grounded)
 
   const atkBaseStats = useAttackerStore(s => s.baseStats)
   const atkSp = useAttackerStore(s => s.sp)
@@ -149,6 +152,14 @@ export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxH
     types: acting.types, ability: acting.ability, item: acting.item, isGravity,
   }), [acting.types, acting.ability, acting.item, isGravity])
 
+  // ライジングボルト: 「受ける側」が接地しているかでエレキフィールドの威力2倍が決まる
+  const targetGrounded = useMemo(() => resolveDefenderGroundedForTerrain({
+    types: target.types, ability: target.ability, item: target.item,
+    grounded: side === 'attacker' ? defGroundedToggle : atkGroundedToggle,
+    isGravity, attackerAbility: acting.ability,
+  }), [target.types, target.ability, target.item, side, defGroundedToggle, atkGroundedToggle,
+       isGravity, acting.ability])
+
   // きしかいせい / じたばた 用の HP テキスト入力（スロットごと）
   const [hpInputs, setHpInputs] = useState<[string, string, string, string]>(['', '', '', ''])
 
@@ -187,7 +198,8 @@ export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxH
           const moveName = moves[slot]
           const moveRecord = moveName ? MoveRepository.findByName(moveName) : null
           const isReversal   = moveRecord?.special === 'reversal'
-          const hasPowerOpts = (moveRecord?.powerOptions?.length ?? 0) > 0
+          // ライジングボルトはエレキフィールドと受ける側の接地から自動で決まるため、威力選択は出さない
+          const hasPowerOpts = (moveRecord?.powerOptions?.length ?? 0) > 0 && moveRecord?.name !== 'ライジングボルト'
 
           // きしかいせい / じたばた: 現在の威力を表示
           const currentHP = parseInt(hpInputs[slot], 10)
@@ -213,7 +225,8 @@ export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxH
           let displayPower: number | null = null
           let powerTitle: string | undefined
           if (moveRecord) {
-            if (hasPowerOpts && selectedPower != null && moveRecord.powerOptions!.includes(selectedPower)) {
+            if (hasPowerOpts && selectedPower != null && moveRecord.powerOptions!.includes(selectedPower) &&
+                       moveRecord.name !== 'ライジングボルト') {
               displayPower = selectedPower
             } else if (isReversal) {
               displayPower = reversalPower
@@ -239,9 +252,10 @@ export function MoveSlots({ moves, setMove, movePowers, setMovePower, side, maxH
                 weather,
                 terrain,
                 attackerGrounded: actingGrounded,
+                defenderGrounded: targetGrounded,
                 attackerAbility: acting.ability,
               }
-              displayPower = resolveBasePower(context)
+              displayPower = resolveDisplayBasePower(context)
               powerTitle =
                 describeTerrainPulse(moveRecord, displayPower, terrain, actingGrounded) ??
                 describeBasePower(moveRecord, displayPower, context)

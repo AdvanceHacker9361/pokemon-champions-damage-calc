@@ -1,7 +1,7 @@
 # Pokemon Champions Damage Calc — Compressed Context Memory
 
 ## Meta
-repo=`advancehacker9361/pokemon-champions-damage-calc` | branch=`fix/v5.0.2` | ver=5.0.2 | lang=React18+TS+Vite6+Zustand5+TailwindCSS | PWA=vite-plugin-pwa | test=vitest(80files,1804pass) | deploy=GH-Pages(Actions) | url=`https://advancehacker9361.github.io/pokemon-champions-damage-calc/`
+repo=`advancehacker9361/pokemon-champions-damage-calc` | branch=`fix/v5.0.3` | ver=5.0.3 | lang=React18+TS+Vite6+Zustand5+TailwindCSS | PWA=vite-plugin-pwa | test=vitest(80files,1804pass) | deploy=GH-Pages(Actions) | url=`https://advancehacker9361.github.io/pokemon-champions-damage-calc/`
 
 ## Arch: Clean 5層 w/ path aliases @/{domain,application,data,presentation,infrastructure}
 ```
@@ -179,6 +179,7 @@ findById,search(query,limit),**getMegaByKey(key)**,getMegaByBaseId(id),**getMega
 - **v4.0.1**: 日本語内部データの公式和名突合
 - **v4.1.0**: はねやすめ・もえつきる・でんこうそうげきによるタイプ消失
 - **v5.0.1**: 変動連続技35/35/15/15、命中時の加重KO統一、全乱数平均の期待ダメ、旧標準分布の復元移行
+- **v5.0.3**: ワイドフォース・ミストバーストのフィールド威力上昇、ライジングボルトの自動2倍、ソーラービーム系の悪天候半減、アイアンローラーのフィールドなし失敗を修正。
 - **v5.0.2**: エレキボール・ヒートスタンプの威力0とジャイロボールの式を修正。実効S・体重を攻守両パネルと計算で共有。残り17技、かるわざ・スロースタート・両側のおいかぜも対応。進行は時点HP、反射元の最終ヒット、一撃必殺の命中率を反映。旧加算行は保存ロールを維持。
 - **v5.0.0**: Phase1(被ダメ側ドレイン/反動・固定連続技ターン境界・タイプ強化アイテムJSON移行・GH Actions Node24対応) / Phase2(ダメージ進行周り中心のUX/UI大規模リデザイン・WCAG AA対応) / Phase3(全5層大規模リファクタリング・ESLint層境界強制・警告ゼロ)
 
@@ -194,9 +195,9 @@ findById,search(query,limit),**getMegaByKey(key)**,getMegaByBaseId(id),**getMega
 - 累積で「2番目以降エントリで初半減実発動」未対応(マルチスケイル既存制限と同様)
 - 解決済み(v5.0.0): タイプ強化アイテムのJSON移行(`items.json`→`itemTypeBoost.ts`)、被ダメ側ドレイン/反動、固定連続技のターン境界進行、GH Actions Node 24対応
 
-## Tests: 1,804 pass (80 files)
-`@smogon/calc` 582件（比較581＋件数確認1）・`pkdx` 10件を含む全80ファイル・1,804件合格
+## Tests: 1,863 pass (82 files)
+`pkdx` 10件を含む全82ファイル・1,863件合格（v5.0.3 でフィールド・天候依存技の比較・UIテスト59件を追加）
 
 ## Git状態
-branch `fix/v5.0.2` (修正済み・未コミット) | typecheck✓ | lint✓(エラー0・警告0) | 80files/1804tests✓ | build✓(警告0)
+branch `fix/v5.0.3` (修正済み・コミット) | typecheck✓ | lint✓(エラー0・警告0) | 82files/1863tests✓ | build✓(警告0)
 docs: `plan.md`, `CHANGELOG.md`, `CLAUDE.md`, `context-memory.md`, `docs/v5.0.0-ux-ui-design.md`, `docs/v5.0.0-refactoring-plan.md`
