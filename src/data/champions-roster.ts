@@ -249,14 +249,13 @@ export const CHAMPIONS_POKEMON_IDS: string[] = [
 ]
 
 /**
- * メガシンカの Showdown ID
- * (Showdownでは "Venusaur-Mega" のようなキーになる)
+ * メガシンカの Showdown 正規 ID（例: venusaurmega）
  */
 export const CHAMPIONS_MEGA_IDS: string[] = [
   'venusaurmega',
   'charizardmegax',
   'charizardmegay',
-  'blastoiseemega',
+  'blastoisemega',
   'alakazammega',
   'slowbromega',
   'gengarmega',
@@ -267,7 +266,7 @@ export const CHAMPIONS_MEGA_IDS: string[] = [
   'mewtwomegay',
   'ampharosmega',
   'gardevoirmega',
-  'mawilmega',
+  'mawilemega',
   'steelixmega',
   'scizormega',
   'heracrossmega',
@@ -276,8 +275,8 @@ export const CHAMPIONS_MEGA_IDS: string[] = [
   'sceptilemega',
   'blazikenmega',
   'swampertmega',
-  'bannettemega',
-  'absomega',
+  'banettemega',
+  'absolmega',
   'glaliemega',
   'salamencemega',
   'metagrossmega',
@@ -289,18 +288,18 @@ export const CHAMPIONS_MEGA_IDS: string[] = [
   'sharpedomega',
   'altariamega',
   'lucariomega',
-  'gallagemega',
+  'gallademega',
   'lopunnymega',
-  'garamphmega',
-  'abosnosmega',
+  'garchompmega',
+  'abomasnowmega',
   'starmiemega',
   'greninjamega',
   'chesnaughtmega',
   'delphoxmega',
-  'meganiumega',
+  'meganiummega',
   'feraligatrmega',
   'emboarmega',
-  'meowsticmega',
+  'meowsticmmega',
 ]
 
 /**
@@ -364,7 +363,7 @@ export const SHOWDOWN_MEGA_KEYS: string[] = [
   'Meganium-Mega',
   'Feraligatr-Mega',
   'Emboar-Mega',
-  'Meowstic-Mega',
+  'Meowstic-M-Mega',
   // 追加分
   'ekans',
   'arbok',

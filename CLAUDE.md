@@ -3,7 +3,7 @@
 ## プロジェクト概要
 
 ポケモンチャンピオンズ向けダメージ計算機（React + TypeScript + Vite）。  
-GitHub Pages でホスティング、PWA 対応。現在バージョン: **5.0.3**
+GitHub Pages でホスティング、PWA 対応。現在バージョン: **5.0.4**
 
 - 本番 URL: `https://advancehacker9361.github.io/pokemon-champions-damage-calc/`
 - リポジトリ: `advancehacker9361/pokemon-champions-damage-calc`
@@ -801,6 +801,13 @@ src/
 
 #### テスト
 - `BattleSequenceCalc.test.ts` に3件追加（1D primitive `calcCombinedKoProbability` との一致 / `extractDefenderDamageDistribution` / `attackerHp` 指定痛み分け）
+
+### V5.0.4: Showdown の差分台帳に基づくデータ修正（2027-01-01）
+
+- Showdown `056e823` の正規 ID にメガシンカ 9件を合わせ、メガニャオニクス（オス）の名前を `Meowstic-M-Mega` に修正。
+- 通常ザシアン（888）をフェアリー単タイプに修正。フェアリー・はがねのけんのおう（10188）を計算用の別フォルムとして収録。
+- ドラゴンハンマーの威力を100に修正。台帳 D19 の Showdown と `@smogon/calc` Champions の全16ロールと一致。
+- きずなへんげは既存の専用フォルムで扱う。通常イワンコの特性と `Past` 5技のPPは据え置き。19件の根拠は `debug.md` 参照。
 
 ### V5.0.3: フィールド・天候依存の威力変動技の修正（2026-12-25）
 

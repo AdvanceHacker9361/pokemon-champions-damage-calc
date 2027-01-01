@@ -7144,7 +7144,7 @@
     "nameEn": "Dragon Hammer",
     "type": "ドラゴン",
     "category": "物理",
-    "power": 90,
+    "power": 100,
     "accuracy": 100,
     "pp": 16,
     "priority": 0,
