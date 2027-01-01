@@ -3540,7 +3540,7 @@
     "category": "特殊",
     "power": 110,
     "accuracy": 85,
-    "pp": 8,
+    "pp": 12,
     "priority": 0,
     "flags": {
       "contact": false,
@@ -3729,7 +3729,7 @@
     "category": "特殊",
     "power": 100,
     "accuracy": 100,
-    "pp": 16,
+    "pp": 12,
     "priority": 0,
     "flags": {
       "contact": false,
@@ -5445,7 +5445,7 @@
     "category": "特殊",
     "power": 50,
     "accuracy": null,
-    "pp": 16,
+    "pp": 12,
     "priority": 0,
     "flags": {
       "contact": false,
@@ -9505,7 +9505,7 @@
     "category": "特殊",
     "power": 160,
     "accuracy": 100,
-    "pp": 8,
+    "pp": 12,
     "priority": 0,
     "flags": {
       "contact": false,
@@ -11753,7 +11753,7 @@
     "category": "特殊",
     "power": 60,
     "accuracy": 100,
-    "pp": 16,
+    "pp": 20,
     "priority": 0,
     "flags": {
       "contact": false,
