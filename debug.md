@@ -1516,3 +1516,52 @@ GitHub Actions:
 - `tests/domain/terrainWeatherPower.test.ts`: @smogon/calc（Champions）との全 16 ロール比較と表示威力の確認。
 - `tests/presentation/terrainWeatherPower.test.tsx`: 技スロット・結果行の威力バッジ、被ダメ側、アイアンローラーの失敗表示。
 - typecheck、lint（エラー 0・警告 0）、build 成功。vitest 全 82 ファイル・1,863 件合格。
+
+## 2027-01-01 Pokémon Showdown 056e823 差分台帳への対応（v5.0.4）
+
+COAT V15.0 の差分台帳、監査レポート、詳細 JSON を確認。台帳の v5.0.3 と作業開始時のコミット `8ea9da3` は同一ツリー。Showdown の固定版と `@smogon/calc` 0.12.0 の Champions データを照合した。実機値は台帳・今回の検証ともに未確認。
+
+### 修正した項目（17件）
+
+| 項目 | 修正前 | 修正後 | 根拠 |
+|---|---|---|---|
+| メガカメックス ID | `blastoiseemega` | `blastoisemega` | Showdown の `Blastoise-Mega` |
+| メガクチート ID | `mawilmega` | `mawilemega` | 同 `Mawile-Mega` |
+| メガジュペッタ ID | `bannettemega` | `banettemega` | 同 `Banette-Mega` |
+| メガアブソル ID | `absomega` | `absolmega` | 同 `Absol-Mega` |
+| メガエルレイド ID | `gallagemega` | `gallademega` | 同 `Gallade-Mega` |
+| メガガブリアス ID | `garamphmega` | `garchompmega` | 同 `Garchomp-Mega` |
+| メガユキノオー ID | `abosnosmega` | `abomasnowmega` | 同 `Abomasnow-Mega` |
+| メガメガニウム ID | `meganiumega` | `meganiummega` | 同 `Meganium-Mega` |
+| メガニャオニクス（オス）ID | `meowsticmega` | `meowsticmmega` | Showdown Pokédex と `@smogon/calc` Champions の正規 ID。旧 ID は Showdown の別名 |
+| メガニャオニクス（オス）名 | `Meowstic-Mega` | `Meowstic-M-Mega` | 同レコードの正規名。計算機の `mega-meowstic-m` に対応 |
+| 通常ザシアンのタイプ | フェアリー・はがね | フェアリー | Showdown と `@smogon/calc` Gen 9 が一致。Champions Dex では両形態とも `Past` |
+| ドラゴンハンマーの威力 | 90 | 100 | Showdown は `Past` の技に Champions mod で威力100を明示し、`@smogon/calc` Champions も100。D19 は69〜82 HPから76〜91 HPとなり、全16ロールが一致 |
+| こんげんのはどうの最大PP | 8 | 12 | Champions の換算で基礎PP 10 → 12 |
+| サイコブレイクの最大PP | 16 | 12 | 同 10 → 12 |
+| タキオンカッターの最大PP | 16 | 12 | 同 10 → 12 |
+| プリズムレーザーの最大PP | 8 | 12 | 同 10 → 12 |
+| りゅうのいぶきの最大PP | 16 | 20 | 同 20 → 20 |
+
+Showdown の Champions mod は5技の基礎PPを本編データから継承する。`isNonstandard: "Past"` は BSS Reg M-D の `Obtainable` による使用可否に関わる。基礎PPの上限20と `calculatePP` の `(基礎PP / 5 + 1) × 4` はこのフラグに依存しない。V4.0.0 の5件は換算が未対応だった。収録PPはメタデータで、アプリのダメージ、技の表示、進行計算は参照しない。
+
+- ザシアン（けんのおう）は v5.0.3 時点で未収録だったため、手動選択できる計算用フォルムとして追加。タイプは Showdown と `@smogon/calc` Gen 9 で一致するフェアリー・はがね。ID `10188` は既存フォルムと同じく [PokeAPI の形態ID](https://github.com/PokeAPI/pokeapi/blob/master/data/v2/csv/pokemon.csv) を使用。
+- `champions-roster.ts` は本番の検索・フィルタから参照されていない。既存の利用箇所は `scripts/add-missing-pokemon.ts` の重複判定と追記で、配列構造と通常種 ID を維持した。`filter-champions-data.ts` は独自の種リスト、`check-regulation-roster.mjs` は入力名簿と JSON を使う。
+
+### 据え置いた項目とその理由（2件）
+
+| 項目 | 維持した値・扱い | 根拠 |
+|---|---|---|
+| 通常ゲッコウガのきずなへんげ | げきりゅう・へんげんじざい。きずなへんげは既存の専用フォルム（ID `10116`）で選ぶ | Showdown は通常種の `S` 枠に記載し、登録検査では `greninjabond` に解決する。BSS Reg M-D の個体検査で両表記の受理を確認。既存の `battle-bond` タグと発動トグルが A・C・S +1 を処理する |
+| 通常イワンコのマイペース | するどいめ・やるき・ふくつのこころ | Showdown の `S` 枠は登録検査で `rockruffdusk` に解決され、両フォルムとも `Past`。通常種の候補に加えると専用フォルムとの区別が消える |
+
+計算機には `Rockruff-Dusk` が未収録のため、現在マイペースのイワンコは選べない。マイペース自体は `Own Tempo`（`calcTag: none`）として収録済みで、ダメージ計算への直接効果はない。
+
+### 検証
+
+- Showdown の固定 Dex に対してメガ ID 全48件、`SHOWDOWN_MEGA_KEYS` 全599件の正規性を照合。CI は同梱データと既存の `@smogon/calc` を使う。
+- ザシアン両形態、ゲッコウガとイワンコの特性、最大PP 5件を回帰テストで確認。D19 は固定版 Showdown の採録値と `@smogon/calc` Champions の両方に対して全16ロールを確認。
+- 収録技の最大PPは Showdown の Champions `calculatePP` と全621件一致。`Past` の一致は修正前の120/125件から125/125件になった。
+- 一時ディレクトリで既存のフィルタ済みデータを使い、`scripts/build-final-data.ts` を実行。フィルタ済みデータにある4技は既存の技レコードからPPを引き継ぎ、フィルタ済みデータにないタキオンカッターはレコードごと引き継ぐ。再生成後の5件も換算値と一致した。
+- 台帳の人工局面40件を更新後の技データで再計算し、Showdown 採録値のダメージ範囲・順序付き16ロールと全件一致。
+- typecheck、lint（エラー0・警告0）、build 成功。テストは全83ファイル・1,872件合格。既存のフィールド依存技の UI テストで React の `act(...)` 警告が1件出た。

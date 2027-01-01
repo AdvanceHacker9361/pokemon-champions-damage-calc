@@ -8,6 +8,8 @@
  */
 
 import { describe, it, expect } from 'vitest'
+import { Generations, toID } from '@smogon/calc'
+import { CHAMPIONS_MEGA_IDS, SHOWDOWN_MEGA_KEYS } from '@/data/champions-roster'
 import pokemonData from '@/data/json/pokemon.json'
 import megaData from '@/data/json/pokemon-mega.json'
 import movesData from '@/data/json/moves.json'
@@ -115,6 +117,26 @@ describe('pokemon.json integrity', () => {
     expect(abilities.some(a => a.name === 'おうごんのからだ' && a.nameEn === 'Good as Gold')).toBe(true)
   })
 
+  it('ザシアンは単フェアリー、けんのおうは別IDのフェアリー・はがね', () => {
+    expect(pokemon.find(p => p.id === 888)).toMatchObject({
+      nameEn: 'Zacian',
+      types: ['フェアリー'],
+    })
+    expect(pokemon.find(p => p.id === 10188)).toMatchObject({
+      name: 'ザシアン(けんのおう)',
+      nameEn: 'Zacian-Crowned',
+      types: ['フェアリー', 'はがね'],
+      baseStats: { hp: 92, atk: 150, def: 115, spa: 80, spd: 115, spe: 148 },
+      abilities: ['ふとうのけん'],
+      weight: 355,
+    })
+  })
+
+  it('通常イワンコは既存の3特性を維持する', () => {
+    expect(pokemon.find(p => p.id === 744)?.abilities).toEqual(['するどいめ', 'やるき', 'ふくつのこころ'])
+    expect(abilities.find(a => a.name === 'マイペース')).toMatchObject({ nameEn: 'Own Tempo', calcTag: 'none' })
+  })
+
   it('Sinistcha line should use おもてなし as the Japanese Hospitality display name', () => {
     const poltchageist = pokemon.find(p => p.nameEn === 'Poltchageist')
     const sinistcha = pokemon.find(p => p.nameEn === 'Sinistcha')
@@ -125,6 +147,23 @@ describe('pokemon.json integrity', () => {
       name: 'おもてなし',
       calcTag: 'hospitality',
     })
+  })
+})
+
+describe('Showdown のメガシンカ ID', () => {
+  it('全件が正規名と一対一で対応する', () => {
+    const champions = Generations.get(0)
+    const gen9 = Generations.get(9)
+    // SHOWDOWN_MEGA_KEYS の既存の追記分には通常種の ID も入っている。
+    const megaKeys = SHOWDOWN_MEGA_KEYS.filter(key => key.includes('-Mega'))
+    expect(CHAMPIONS_MEGA_IDS).toEqual(megaKeys.map(toID))
+    expect(new Set(CHAMPIONS_MEGA_IDS).size).toBe(CHAMPIONS_MEGA_IDS.length)
+    for (const key of megaKeys) {
+      const id = toID(key)
+      const canonical = champions.species.get(id) ?? gen9.species.get(id)
+      expect(canonical, key).toMatchObject({ id, name: key })
+    }
+    expect(SHOWDOWN_MEGA_KEYS).toContain('Meowstic-M-Mega')
   })
 })
 
@@ -220,6 +259,16 @@ describe('moves.json integrity', () => {
     const invalid = moves.filter(m => !VALID_PP.has(m.pp))
     const details = invalid.map(m => `${m.nameEn}: pp=${m.pp}`)
     expect(details, `Invalid PP:\n${details.join('\n')}`).toHaveLength(0)
+  })
+
+  it.each([
+    ['こんげんのはどう', 12],
+    ['サイコブレイク', 12],
+    ['タキオンカッター', 12],
+    ['プリズムレーザー', 12],
+    ['りゅうのいぶき', 20],
+  ])('%s の最大PPは Champions の換算値 %i に一致する', (name, pp) => {
+    expect(moves.find(m => m.name === name)?.pp).toBe(pp)
   })
 
   it('all move categories should be valid', () => {
@@ -1149,7 +1198,10 @@ describe('Reg.M-D data', () => {
     expect(bond.baseStats).toEqual(plain.baseStats)
     // Champions で使用不可の ゲッコウガ(ＡＳＨ) は収録しない
     expect(pokemon.some(p => p.nameEn === 'Greninja-Ash')).toBe(false)
-    expect(abilities.find(a => a.name === 'きずなへんげ')?.calcTag).toBe('battle-bond')
+    expect(abilities.find(a => a.name === 'きずなへんげ')).toMatchObject({
+      nameEn: 'Battle Bond',
+      calcTag: 'battle-bond',
+    })
   })
 })
 
